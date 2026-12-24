@@ -1,7 +1,9 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:apk_portal_smpn1_sampang/core/config/app_config.dart';
 import 'package:apk_portal_smpn1_sampang/core/constants/app_colors.dart';
+import 'package:apk_portal_smpn1_sampang/core/utils/pdf_print_util.dart';
 
 /// Modal Cetak Laporan Presensi (Bulanan, Semester, Tahunan - PDF & Excel)
 class ModalPresensiCetak extends StatefulWidget {
@@ -9,6 +11,7 @@ class ModalPresensiCetak extends StatefulWidget {
   final String? classId;
   final String? initialMonthYear;
   final List<Map<String, dynamic>> availableMonths;
+  final String? token;
 
   const ModalPresensiCetak({
     super.key,
@@ -16,6 +19,7 @@ class ModalPresensiCetak extends StatefulWidget {
     required this.classId,
     required this.initialMonthYear,
     required this.availableMonths,
+    this.token,
   });
 
   static Future<void> show(
@@ -24,6 +28,7 @@ class ModalPresensiCetak extends StatefulWidget {
     required String? classId,
     required String? initialMonthYear,
     required List<Map<String, dynamic>> availableMonths,
+    String? token,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -34,6 +39,7 @@ class ModalPresensiCetak extends StatefulWidget {
         classId: classId,
         initialMonthYear: initialMonthYear,
         availableMonths: availableMonths,
+        token: token,
       ),
     );
   }
@@ -46,6 +52,7 @@ class _ModalPresensiCetakState extends State<ModalPresensiCetak> {
   late String _cetakJenis;
   late String _cetakBulanYear;
   late String _cetakSemester;
+  bool _isExporting = false;
 
   @override
   void initState() {
@@ -56,19 +63,79 @@ class _ModalPresensiCetakState extends State<ModalPresensiCetak> {
   }
 
   Future<void> _triggerExport(String format) async {
-    final uri = Uri.parse('${AppConfig.baseUrl}/guru/presensi/export').replace(
-      queryParameters: {
-        'academic_year_id': widget.academicYearId ?? '',
-        'class_id': widget.classId ?? '',
-        'jenis': _cetakJenis,
-        'month_year': _cetakBulanYear,
-        'semester': _cetakSemester,
-        'format': format,
-      },
-    );
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (mounted) {
-      Navigator.pop(context);
+    if (_isExporting) return;
+    final params = <String, String>{
+      'academic_year_id': widget.academicYearId ?? '',
+      'class_id': widget.classId ?? '',
+      'jenis': _cetakJenis,
+      'month_year': _cetakBulanYear,
+      'semester': _cetakSemester,
+      'format': format,
+    };
+
+    if (format == 'pdf') {
+      setState(() => _isExporting = true);
+      final uri = Uri.parse('${AppConfig.baseUrl}/guru/presensi/export').replace(
+        queryParameters: params,
+      );
+      await PdfPrintUtil.printOrSavePdf(
+        context: context,
+        url: uri.toString(),
+        title: 'Laporan Presensi ($_cetakJenis)',
+        filename: 'Laporan_Presensi_$_cetakJenis.pdf',
+        token: widget.token,
+      );
+      if (mounted) {
+        setState(() => _isExporting = false);
+        Navigator.pop(context);
+      }
+      return;
+    }
+
+    setState(() => _isExporting = true);
+    try {
+      final dio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 15),
+          headers: {
+            'Accept': 'application/json',
+            if (widget.token != null && widget.token!.isNotEmpty)
+              'Authorization': 'Bearer ${widget.token}',
+          },
+        ),
+      );
+      final res = await dio.post(
+        '${AppConfig.baseUrl}/guru/presensi/export-link',
+        data: params,
+      );
+      final signedUrl = res.data?['data']?['url']?.toString();
+      if (signedUrl == null || signedUrl.isEmpty) {
+        throw Exception('Tautan unduhan tidak tersedia.');
+      }
+      await launchUrl(
+        Uri.parse(signedUrl),
+        mode: LaunchMode.externalApplication,
+      );
+      if (mounted) {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Gagal membuat tautan unduhan Excel: ${e.toString().replaceAll('Exception: ', '')}',
+            ),
+            backgroundColor: const Color(0xFFDC2626),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isExporting = false);
+      }
     }
   }
 
@@ -236,7 +303,7 @@ class _ModalPresensiCetakState extends State<ModalPresensiCetak> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: () => _triggerExport('excel'),
+                    onPressed: _isExporting ? null : () => _triggerExport('excel'),
                     icon: const Icon(Icons.download_rounded, size: 16),
                     label: const Text(
                       'Excel',
@@ -255,7 +322,7 @@ class _ModalPresensiCetakState extends State<ModalPresensiCetak> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: () => _triggerExport('pdf'),
+                    onPressed: _isExporting ? null : () => _triggerExport('pdf'),
                     icon: const Icon(
                       Icons.picture_as_pdf_rounded,
                       size: 16,

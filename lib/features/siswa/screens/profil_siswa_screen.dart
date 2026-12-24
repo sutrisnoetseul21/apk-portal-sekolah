@@ -2,8 +2,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
-import '../../../core/services/fcm_service.dart';
-import '../../../core/storage/session_storage.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../core/config/app_config.dart';
+import '../../../core/services/auth_session_service.dart';
 import '../../../core/utils/image_compress_util.dart';
 import '../../auth/screens/login_screen.dart';
 import '../models/siswa_profil_model.dart';
@@ -387,8 +388,7 @@ class _ProfilSiswaScreenState extends State<ProfilSiswaScreen>
     if (confirmed != true) return;
 
     try {
-      await FcmService.instance.unregisterTokenWithBackend();
-      await SessionStorage.clearSession();
+      await AuthSessionService.logout();
 
       if (mounted) {
         Navigator.of(context).pushAndRemoveUntil(
@@ -425,6 +425,14 @@ class _ProfilSiswaScreenState extends State<ProfilSiswaScreen>
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
+          IconButton(
+            tooltip: 'Kebijakan Privasi',
+            icon: const Icon(Icons.privacy_tip_outlined),
+            onPressed: () async {
+              final uri = Uri.parse(AppConfig.privacyPolicyUrl);
+              await launchUrl(uri, mode: LaunchMode.externalApplication);
+            },
+          ),
           IconButton(
             tooltip: 'Segarkan data profil',
             icon: const Icon(Icons.refresh_rounded),

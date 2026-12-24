@@ -525,7 +525,8 @@ class GuruWaliService {
   // 5. CETAK / DOWNLOAD PDF RESMI
   // =========================================================================
 
-  /// Menghasilkan URL download PDF lengkap dengan parameter otentikasi
+  /// Menghasilkan URL download PDF tanpa menyertakan token/identifier di query string
+  /// (autentikasi dikirim via HTTP header Authorization: Bearer oleh PdfPrintUtil).
   String getPdfDownloadUrl({
     String type = 'rekap', // 'rekap' | 'individual'
     String? studentId,
@@ -536,12 +537,6 @@ class GuruWaliService {
     buffer.write('&periode=$periode');
     if (studentId != null && studentId.isNotEmpty) {
       buffer.write('&student_id=$studentId');
-    }
-    if (token != null && token!.isNotEmpty) {
-      buffer.write('&token=$token');
-    }
-    if (identifier != null && identifier!.isNotEmpty) {
-      buffer.write('&identifier=$identifier');
     }
     return buffer.toString();
   }

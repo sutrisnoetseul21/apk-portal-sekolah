@@ -28,7 +28,24 @@ class AppConfig {
   );
 
   /// Versi Aplikasi
-  static const String appVersion = '1.0.0';
+  static const String appVersion = '1.0.1';
+
+  /// URL Kebijakan Privasi (wajib untuk kepatuhan Google Play Store)
+  static const String _privacyPolicyOverride = String.fromEnvironment(
+    'PRIVACY_POLICY_URL',
+    defaultValue: '',
+  );
+
+  static String get privacyPolicyUrl {
+    if (_privacyPolicyOverride.isNotEmpty) {
+      return _privacyPolicyOverride;
+    }
+    final uri = Uri.tryParse(baseUrl);
+    if (uri != null && uri.hasScheme && uri.host.isNotEmpty) {
+      return '${uri.scheme}://${uri.host}/kebijakan-privasi';
+    }
+    return 'https://smpn3kedungreja.sch.id/kebijakan-privasi';
+  }
 
   /// Timeout Jaringan (Milidetik)
   static const Duration connectTimeout = Duration(seconds: 15);

@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/pdf_print_util.dart';
 import 'widgets/presensi_sholat/modals/modal_sholat_bulk_input.dart';
 import 'widgets/presensi_sholat/modals/modal_sholat_cetak.dart';
 import 'widgets/presensi_sholat/modals/modal_sholat_single_student.dart';
 import 'widgets/presensi_sholat/modals/modal_sholat_wa.dart';
-import 'widgets/presensi_sholat/presensi_sholat_demo_data.dart';
 import 'widgets/presensi_sholat/sections/sholat_daily_attendance.dart';
 import 'widgets/presensi_sholat/sections/sholat_filters_card.dart';
 import 'widgets/presensi_sholat/sections/sholat_header_banner.dart';
@@ -40,6 +40,7 @@ class _PresensiSholatDhuhurScreenState
   bool _isLoading = true;
   bool _isSyncingMorning = false;
   bool _isFeatureDisabled = false;
+  String? _errorMessage;
   String _featureDisabledMessage =
       'Fitur Presensi Sholat Dhuhur sedang dinonaktifkan di Pengaturan Presensi.';
 
@@ -118,8 +119,6 @@ class _PresensiSholatDhuhurScreenState
           'Accept': 'application/json',
           if (widget.token != null && widget.token!.isNotEmpty)
             'Authorization': 'Bearer ${widget.token}',
-          if (widget.identifier != null && widget.identifier!.isNotEmpty)
-            'X-User-Identifier': widget.identifier,
         },
       ),
     );
@@ -136,6 +135,7 @@ class _PresensiSholatDhuhurScreenState
     setState(() {
       _isLoading = true;
       _isFeatureDisabled = false;
+      _errorMessage = null;
     });
     try {
       final response = await _dio.get(
@@ -146,7 +146,6 @@ class _PresensiSholatDhuhurScreenState
           if (_selectedDailyDate.isNotEmpty) 'daily_date': _selectedDailyDate,
           if (_selectedKoordinatorId != null)
             'koordinator_id': _selectedKoordinatorId,
-          if (widget.identifier != null) 'identifier': widget.identifier,
         },
       );
 
@@ -222,6 +221,11 @@ class _PresensiSholatDhuhurScreenState
             );
           });
         }
+      } else {
+        throw Exception(
+          response.data?['message']?.toString() ??
+              'Server mengembalikan respons tidak valid.',
+        );
       }
     } on DioException catch (e) {
       if (e.response?.statusCode == 403) {
@@ -233,52 +237,32 @@ class _PresensiSholatDhuhurScreenState
                 'Fitur Presensi Sholat Dhuhur sedang dinonaktifkan di Pengaturan Presensi.';
           });
         }
-      } else if (_students.isEmpty && mounted) {
-        _populateFallbackDemoData();
+      } else {
+        final msg = e.response?.data?['message']?.toString() ??
+            'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
+        if (mounted) {
+          setState(() => _errorMessage = msg);
+          if (_classes.isNotEmpty || _students.isNotEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(msg),
+                backgroundColor: const Color(0xFFDC2626),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+        }
       }
-    } catch (_) {
-      if (_students.isEmpty && mounted) {
-        _populateFallbackDemoData();
+    } catch (e) {
+      final msg = e.toString().replaceAll('Exception: ', '');
+      if (mounted) {
+        setState(() => _errorMessage = msg);
       }
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
       }
     }
-  }
-
-  void _populateFallbackDemoData() {
-    final fallback = PresensiSholatDemoData.getFallbackData();
-    setState(() {
-      _academicYears = List<Map<String, dynamic>>.from(
-        fallback['academic_years'] as List,
-      );
-      _selectedAcademicYearId = fallback['selected_academic_year_id']?.toString();
-      _selectedAcademicYearName =
-          fallback['selected_academic_year_name']?.toString() ?? '-';
-      _classes = List<Map<String, dynamic>>.from(fallback['classes'] as List);
-      _selectedClassId = fallback['selected_class_id']?.toString();
-      _selectedClassName = fallback['selected_class_name']?.toString() ?? '-';
-      _selectedClassAccessLabel =
-          fallback['selected_class_access_label']?.toString() ?? 'Wali Kelas';
-      _availableMonths = List<Map<String, dynamic>>.from(
-        fallback['available_months'] as List,
-      );
-      _selectedMonthYear = fallback['selected_month_year']?.toString();
-      _selectedMonthLabel = fallback['selected_month_label']?.toString() ?? '';
-      _koordinators = List<Map<String, dynamic>>.from(
-        fallback['koordinators'] as List,
-      );
-      _selectedKoordinatorId = fallback['selected_koordinator_id']?.toString();
-      _selectedDailyDate = fallback['selected_daily_date']?.toString() ?? '';
-      _todayDateLabel = fallback['today_date_label']?.toString() ?? 'Hari Ini';
-      _daysInMonth = (fallback['days_in_month'] as num?)?.toInt() ?? 31;
-      _todayStats = Map<String, dynamic>.from(fallback['today_stats'] as Map);
-      _classMonthlyStats = Map<String, dynamic>.from(
-        fallback['class_monthly_stats'] as Map,
-      );
-      _students = List<Map<String, dynamic>>.from(fallback['students'] as List);
-    });
   }
 
   /// Sinkronisasi dari Presensi Pagi (HANYA mengambil siswa yang berstatus Izin, Sakit, atau Alpa)
@@ -295,7 +279,6 @@ class _PresensiSholatDhuhurScreenState
           'date': _selectedDailyDate.isNotEmpty
               ? _selectedDailyDate
               : DateTime.now().toIso8601String().substring(0, 10),
-          if (widget.identifier != null) 'identifier': widget.identifier,
         },
       );
 
@@ -364,15 +347,49 @@ class _PresensiSholatDhuhurScreenState
       if (_selectedDailyDate.isNotEmpty) 'date': _selectedDailyDate,
       if (_selectedKoordinatorId != null)
         'koordinator_id': _selectedKoordinatorId!,
-      if (widget.identifier != null && widget.identifier!.isNotEmpty)
-        'identifier': widget.identifier!,
     };
+
+    if (jenis.toLowerCase().contains('excel')) {
+      try {
+        final res = await _dio.post(
+          '${AppConfig.baseUrl}/guru/sholat-dhuhur/export-link',
+          data: params,
+        );
+        final signedUrl = res.data?['data']?['url']?.toString();
+        if (signedUrl == null || signedUrl.isEmpty) {
+          throw Exception('Tautan unduhan tidak tersedia.');
+        }
+        await launchUrl(
+          Uri.parse(signedUrl),
+          mode: LaunchMode.externalApplication,
+        );
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Gagal mengunduh laporan Excel: ${e.toString().replaceAll('Exception: ', '')}',
+              ),
+              backgroundColor: const Color(0xFFDC2626),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+      return;
+    }
 
     final uri = Uri.parse(
       '${AppConfig.baseUrl}/guru/sholat-dhuhur/export',
     ).replace(queryParameters: params);
 
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    await PdfPrintUtil.printOrSavePdf(
+      context: context,
+      url: uri.toString(),
+      title: 'Laporan Sholat Dhuhur ($jenis)',
+      filename: 'Laporan_Sholat_Dhuhur_$jenis.pdf',
+      token: widget.token,
+    );
   }
 
   void _openCetakModal() {
@@ -384,6 +401,7 @@ class _PresensiSholatDhuhurScreenState
       selectedDailyDate: _selectedDailyDate,
       selectedKoordinatorId: _selectedKoordinatorId,
       identifier: widget.identifier,
+      token: widget.token,
       availableMonths: _availableMonths,
     );
   }
@@ -498,6 +516,8 @@ class _PresensiSholatDhuhurScreenState
             )
           : _isFeatureDisabled
           ? _buildFeatureDisabledState()
+          : _errorMessage != null && _classes.isEmpty && _students.isEmpty
+          ? _buildErrorState()
           : RefreshIndicator(
               color: _emeraldPrimary,
               onRefresh: _loadDashboardData,
@@ -709,6 +729,73 @@ class _PresensiSholatDhuhurScreenState
             style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEE2E2),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Icon(
+                  Icons.cloud_off_rounded,
+                  color: Color(0xFFDC2626),
+                  size: 32,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Gagal Memuat Data Sholat Dhuhur',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _errorMessage ?? 'Terjadi kesalahan saat menghubungi server.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 18),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _emeraldPrimary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: _loadDashboardData,
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: const Text('Coba Lagi'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

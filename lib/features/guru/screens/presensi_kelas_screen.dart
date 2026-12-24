@@ -7,7 +7,6 @@ import 'widgets/presensi_kelas/modals/modal_presensi_cetak.dart';
 import 'widgets/presensi_kelas/modals/modal_presensi_manual_bulk.dart';
 import 'widgets/presensi_kelas/modals/modal_presensi_single_student.dart';
 import 'widgets/presensi_kelas/modals/modal_presensi_wa.dart';
-import 'widgets/presensi_kelas/presensi_kelas_demo_data.dart';
 import 'widgets/presensi_kelas/sections/presensi_daily_attendance.dart';
 import 'widgets/presensi_kelas/sections/presensi_filters_card.dart';
 import 'widgets/presensi_kelas/sections/presensi_header_banner.dart';
@@ -36,6 +35,7 @@ class PresensiKelasScreen extends StatefulWidget {
 
 class _PresensiKelasScreenState extends State<PresensiKelasScreen> {
   bool _isLoading = true;
+  String? _errorMessage;
   String _rekapMode = 'harian'; // 'harian' | 'bulanan'
   String _dailyFilter = 'all'; // 'all' | 'belum' | 'hadir' | 'telat' | 'izin' | 'alpa'
   String _searchQuery = '';
@@ -103,8 +103,6 @@ class _PresensiKelasScreenState extends State<PresensiKelasScreen> {
           'Accept': 'application/json',
           if (widget.token != null && widget.token!.isNotEmpty)
             'Authorization': 'Bearer ${widget.token}',
-          if (widget.identifier != null && widget.identifier!.isNotEmpty)
-            'X-User-Identifier': widget.identifier,
         },
       ),
     );
@@ -118,14 +116,16 @@ class _PresensiKelasScreenState extends State<PresensiKelasScreen> {
   }
 
   Future<void> _loadDashboardData() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
     try {
       final response = await _dio.get(
         '${AppConfig.baseUrl}/guru/presensi/dashboard',
         queryParameters: {
           if (_selectedClassId != null) 'class_id': _selectedClassId,
           if (_selectedMonthYear != null) 'month_year': _selectedMonthYear,
-          if (widget.identifier != null) 'identifier': widget.identifier,
         },
       );
 
@@ -192,37 +192,37 @@ class _PresensiKelasScreenState extends State<PresensiKelasScreen> {
             );
           });
         }
+      } else {
+        throw Exception(
+          response.data?['message']?.toString() ??
+              'Server mengembalikan respons tidak valid.',
+        );
       }
-    } catch (_) {
-      // Gunakan data simulasi jika server lokal belum merespons
-      if (_students.isEmpty && mounted) {
-        _populateFallbackDemoData();
+    } on DioException catch (e) {
+      final msg = e.response?.data?['message']?.toString() ??
+          'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
+      if (mounted) {
+        setState(() => _errorMessage = msg);
+        if (_classes.isNotEmpty || _students.isNotEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(msg),
+              backgroundColor: const Color(0xFFDC2626),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      final msg = e.toString().replaceAll('Exception: ', '');
+      if (mounted) {
+        setState(() => _errorMessage = msg);
       }
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
       }
     }
-  }
-
-  void _populateFallbackDemoData() {
-    final demo = PresensiKelasDemoData.getFallbackData();
-    _academicYears = List<Map<String, dynamic>>.from(demo['academic_years']);
-    _selectedAcademicYearId = demo['selected_academic_year_id']?.toString();
-    _selectedAcademicYearName = demo['selected_academic_year_name']?.toString() ?? '-';
-    _classes = List<Map<String, dynamic>>.from(demo['classes']);
-    _selectedClassId = demo['selected_class_id']?.toString();
-    _selectedClassName = demo['selected_class_name']?.toString() ?? '-';
-    _selectedClassAccessLabel = demo['selected_class_access_label']?.toString() ?? 'Wali Kelas';
-    _availableMonths = List<Map<String, dynamic>>.from(demo['available_months']);
-    _selectedMonthYear = demo['selected_month_year']?.toString();
-    _selectedMonthLabel = demo['selected_month_label']?.toString() ?? '';
-    _todayDate = demo['today_date']?.toString() ?? '';
-    _todayDateLabel = demo['today_date_label']?.toString() ?? 'Hari Ini';
-    _daysInMonth = (demo['days_in_month'] as num?)?.toInt() ?? 31;
-    _todayStats = Map<String, dynamic>.from(demo['today_stats']);
-    _classMonthlyStats = Map<String, dynamic>.from(demo['class_monthly_stats']);
-    _students = List<Map<String, dynamic>>.from(demo['students']);
   }
 
   List<Map<String, dynamic>> get _filteredStudents {
@@ -276,6 +276,7 @@ class _PresensiKelasScreenState extends State<PresensiKelasScreen> {
       classId: _selectedClassId,
       initialMonthYear: _selectedMonthYear,
       availableMonths: _availableMonths,
+      token: widget.token,
     );
   }
 
@@ -351,6 +352,8 @@ class _PresensiKelasScreenState extends State<PresensiKelasScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
+          : _errorMessage != null && _classes.isEmpty && _students.isEmpty
+          ? _buildErrorState()
           : RefreshIndicator(
               onRefresh: _loadDashboardData,
               child: SingleChildScrollView(
@@ -508,6 +511,69 @@ class _PresensiKelasScreenState extends State<PresensiKelasScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFEE2E2),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.cloud_off_rounded,
+                  size: 32,
+                  color: Color(0xFFDC2626),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Gagal Memuat Data Presensi',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _errorMessage ?? 'Terjadi kesalahan saat menghubungi server.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 18),
+              ElevatedButton.icon(
+                onPressed: _loadDashboardData,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text(
+                  'Coba Lagi',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

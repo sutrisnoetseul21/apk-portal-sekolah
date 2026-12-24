@@ -49,27 +49,21 @@ class SiswaKartuService {
     }
   }
 
-  /// Mendapatkan URL lengkap untuk mengunduh berkas PDF kartu pelajar
+  /// Mendapatkan URL lengkap untuk mengunduh berkas PDF kartu pelajar (autentikasi via Bearer header)
   String getDownloadPdfUrl({String? identifier}) {
     final base = AppConfig.baseUrl.endsWith('/')
         ? AppConfig.baseUrl.substring(0, AppConfig.baseUrl.length - 1)
         : AppConfig.baseUrl;
     final path = ApiEndpoints.siswaKartuDownloadPdf;
-    if (identifier != null && identifier.isNotEmpty) {
-      return '$base$path?identifier=$identifier';
-    }
     return '$base$path';
   }
 
-  /// Mendapatkan URL lengkap untuk mengunduh berkas PDF biodata lengkap siswa
+  /// Mendapatkan URL lengkap untuk mengunduh berkas PDF biodata lengkap siswa (autentikasi via Bearer header)
   String getBiodataPdfUrl({String? identifier}) {
     final base = AppConfig.baseUrl.endsWith('/')
         ? AppConfig.baseUrl.substring(0, AppConfig.baseUrl.length - 1)
         : AppConfig.baseUrl;
     final path = ApiEndpoints.siswaKartuBiodataPdf;
-    if (identifier != null && identifier.isNotEmpty) {
-      return '$base$path?identifier=$identifier';
-    }
     return '$base$path';
   }
 }

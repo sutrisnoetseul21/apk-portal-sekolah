@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:apk_portal_smpn1_sampang/core/utils/pdf_print_util.dart';
 import 'package:apk_portal_smpn1_sampang/features/guru/services/guru_wali_service.dart';
 
 /// Dialog untuk memilih format dan periode cetak PDF resmi Laporan Guru Wali
@@ -28,21 +28,14 @@ class _DialogCetakPdfState extends State<DialogCetakPdf> {
       periode: _periode,
     );
 
-    final uri = Uri.parse(url);
-
     try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Mengunduh: $url'),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-      }
+      await PdfPrintUtil.printOrSavePdf(
+        context: context,
+        url: url,
+        title: 'Laporan Guru Wali ($_periode)',
+        filename: 'Laporan_Guru_Wali_${_type}_$_periode.pdf',
+        token: widget.service.token,
+      );
       if (mounted) {
         Navigator.pop(context);
       }
@@ -51,7 +44,7 @@ class _DialogCetakPdfState extends State<DialogCetakPdf> {
         setState(() => _isLaunching = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal membuka URL cetak: $e'),
+            content: Text('Gagal menyiapkan PDF: $e'),
             backgroundColor: const Color(0xFFDC2626),
             behavior: SnackBarBehavior.floating,
           ),

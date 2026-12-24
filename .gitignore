@@ -50,8 +50,14 @@ app.*.map.json
 # Kotlin cache
 .kotlin/
 
-# Output APK binaries
+# Output binaries, symbols & secrets
 *.apk
+*.aab
+*.jks
+*.keystore
+android/key.properties
+android/keystores/
+build/symbols/
 dist/
 android/app/*firebase-adminsdk*.json
 **/android/.kotlin/

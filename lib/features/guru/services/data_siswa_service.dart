@@ -249,41 +249,31 @@ class DataSiswaService {
   // 3. GENERATE URL UNDUH PDF / CETAK
   // =========================================================================
 
-  /// URL cetak kartu pelajar barcode individual
+  /// URL cetak kartu pelajar barcode individual (autentikasi via Bearer header)
   String getCetakKartuUrl(dynamic id) {
     final base = AppConfig.baseUrl.replaceAll(RegExp(r'/+$'), '');
     final ep = ApiEndpoints.guruDataSiswaCetakKartu(id.toString()).replaceAll(RegExp(r'^/+'), '');
-    final idParam = (identifier != null && identifier!.isNotEmpty) ? '?identifier=$identifier' : '';
-    return '$base/$ep$idParam';
+    return '$base/$ep';
   }
 
-  /// URL cetak biodata resmi siswa individual
+  /// URL cetak biodata resmi siswa individual (autentikasi via Bearer header)
   String getCetakBiodataUrl(dynamic id) {
     final base = AppConfig.baseUrl.replaceAll(RegExp(r'/+$'), '');
     final ep = ApiEndpoints.guruDataSiswaCetakBiodata(id.toString()).replaceAll(RegExp(r'^/+'), '');
-    final idParam = (identifier != null && identifier!.isNotEmpty) ? '?identifier=$identifier' : '';
-    return '$base/$ep$idParam';
+    return '$base/$ep';
   }
 
-  /// URL cetak kartu massal 1 rombel
+  /// URL cetak kartu massal 1 rombel (autentikasi via Bearer header)
   String getCetakKartuMassalUrl(dynamic classId, dynamic academicYearId) {
     final base = AppConfig.baseUrl.replaceAll(RegExp(r'/+$'), '');
     final ep = ApiEndpoints.guruDataSiswaCetakKartuMassal.replaceAll(RegExp(r'^/+'), '');
-    var url = '$base/$ep?class_id=$classId&academic_year_id=$academicYearId';
-    if (identifier != null && identifier!.isNotEmpty) {
-      url += '&identifier=$identifier';
-    }
-    return url;
+    return '$base/$ep?class_id=$classId&academic_year_id=$academicYearId';
   }
 
-  /// URL cetak biodata massal 1 rombel
+  /// URL cetak biodata massal 1 rombel (autentikasi via Bearer header)
   String getCetakBiodataMassalUrl(dynamic classId, dynamic academicYearId) {
     final base = AppConfig.baseUrl.replaceAll(RegExp(r'/+$'), '');
     final ep = ApiEndpoints.guruDataSiswaCetakBiodataMassal.replaceAll(RegExp(r'^/+'), '');
-    var url = '$base/$ep?class_id=$classId&academic_year_id=$academicYearId';
-    if (identifier != null && identifier!.isNotEmpty) {
-      url += '&identifier=$identifier';
-    }
-    return url;
+    return '$base/$ep?class_id=$classId&academic_year_id=$academicYearId';
   }
 }

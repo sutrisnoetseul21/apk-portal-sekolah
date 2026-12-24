@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:apk_portal_smpn1_sampang/core/config/app_config.dart';
 import 'package:apk_portal_smpn1_sampang/core/constants/app_colors.dart';
+import 'package:apk_portal_smpn1_sampang/core/utils/pdf_print_util.dart';
 
 /// Modal Cetak Laporan Sholat Dhuhur (PDF Landscape Bulanan / Semester)
 class ModalSholatCetak extends StatefulWidget {
@@ -11,6 +11,7 @@ class ModalSholatCetak extends StatefulWidget {
   final String selectedDailyDate;
   final String? selectedKoordinatorId;
   final String? identifier;
+  final String? token;
   final List<Map<String, dynamic>> availableMonths;
 
   const ModalSholatCetak({
@@ -21,6 +22,7 @@ class ModalSholatCetak extends StatefulWidget {
     required this.selectedDailyDate,
     required this.selectedKoordinatorId,
     required this.identifier,
+    this.token,
     required this.availableMonths,
   });
 
@@ -32,6 +34,7 @@ class ModalSholatCetak extends StatefulWidget {
     required String selectedDailyDate,
     required String? selectedKoordinatorId,
     required String? identifier,
+    String? token,
     required List<Map<String, dynamic>> availableMonths,
   }) {
     return showModalBottomSheet(
@@ -44,6 +47,7 @@ class ModalSholatCetak extends StatefulWidget {
         selectedDailyDate: selectedDailyDate,
         selectedKoordinatorId: selectedKoordinatorId,
         identifier: identifier,
+        token: token,
         availableMonths: availableMonths,
       ),
     );
@@ -59,6 +63,7 @@ class _ModalSholatCetakState extends State<ModalSholatCetak> {
   late String _cetakJenis;
   late String _cetakMonthYear;
   late String _cetakSemester;
+  bool _isExporting = false;
 
   @override
   void initState() {
@@ -72,6 +77,8 @@ class _ModalSholatCetakState extends State<ModalSholatCetak> {
   }
 
   Future<void> _downloadExport() async {
+    if (_isExporting) return;
+    setState(() => _isExporting = true);
     final params = <String, String>{
       if (widget.academicYearId != null)
         'academic_year_id': widget.academicYearId!,
@@ -83,15 +90,23 @@ class _ModalSholatCetakState extends State<ModalSholatCetak> {
         'date': widget.selectedDailyDate,
       if (widget.selectedKoordinatorId != null)
         'koordinator_id': widget.selectedKoordinatorId!,
-      if (widget.identifier != null && widget.identifier!.isNotEmpty)
-        'identifier': widget.identifier!,
     };
 
     final uri = Uri.parse(
       '${AppConfig.baseUrl}/guru/sholat-dhuhur/export',
     ).replace(queryParameters: params);
 
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    await PdfPrintUtil.printOrSavePdf(
+      context: context,
+      url: uri.toString(),
+      title: 'Laporan Sholat Dhuhur ($_cetakJenis)',
+      filename: 'Laporan_Sholat_Dhuhur_$_cetakJenis.pdf',
+      token: widget.token,
+    );
+    if (mounted) {
+      setState(() => _isExporting = false);
+      Navigator.pop(context);
+    }
   }
 
   @override
@@ -249,10 +264,7 @@ class _ModalSholatCetakState extends State<ModalSholatCetak> {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            onPressed: () {
-              Navigator.pop(context);
-              _downloadExport();
-            },
+            onPressed: _isExporting ? null : _downloadExport,
             icon: const Icon(Icons.download_rounded, size: 18),
             label: const Text(
               'Unduh Laporan PDF',

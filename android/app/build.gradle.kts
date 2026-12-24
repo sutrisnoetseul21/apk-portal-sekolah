@@ -1,8 +1,20 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
     id("com.google.gms.google-services")
+}
+
+val keyPropertiesFile = (project.findProperty("KEY_PROPERTIES") as String?)
+    ?.let { file(it) }
+    ?: rootProject.file("key.properties")
+val keyProperties = Properties()
+val hasKeyProperties = keyPropertiesFile.exists()
+if (hasKeyProperties) {
+    FileInputStream(keyPropertiesFile).use { keyProperties.load(it) }
 }
 
 android {
@@ -17,10 +29,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "id.haflaitsolution.apk_portal_smpn1_sampang"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        applicationId = project.findProperty("APP_ID") as String?
+            ?: "id.haflaitsolution.portal_smpn1_sampang"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         multiDexEnabled = true
@@ -28,19 +38,47 @@ android {
         val appLabel = project.findProperty("APP_NAME") as String? ?: "Portal Sekolah"
         manifestPlaceholders["appLabel"] = appLabel
 
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasKeyProperties) {
+            create("release") {
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("keyPassword")
+                storeFile = keyProperties.getProperty("storeFile")?.let { file(it) }
+                storePassword = keyProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            val allowDebugSigning = (project.findProperty("ALLOW_DEBUG_SIGNING") as String?) == "true"
+            if (hasKeyProperties) {
+                signingConfig = signingConfigs.getByName("release")
+            } else if (allowDebugSigning) {
+                signingConfig = signingConfigs.getByName("debug")
+            } else {
+                val isReleaseTask = gradle.startParameter.taskNames.any {
+                    it.contains("Release", ignoreCase = true)
+                }
+                if (isReleaseTask) {
+                    throw GradleException(
+                        "File signing release tidak ditemukan (${keyPropertiesFile.path}). " +
+                            "Salin android/key.properties.example menjadi android/key.properties lalu isi kredensial upload keystore, " +
+                            "atau jalankan dengan -PALLOW_DEBUG_SIGNING=true khusus untuk pengujian lokal."
+                    )
+                }
+            }
+
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 }

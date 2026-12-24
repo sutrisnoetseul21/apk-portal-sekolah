@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/pdf_print_util.dart';
 import 'form_jurnal_mengajar_screen.dart';
 import 'widgets/jurnal_mengajar/cards/jurnal_item_card.dart';
 import 'widgets/jurnal_mengajar/modals/dialog_cetak_jurnal_periode.dart';
@@ -103,8 +104,6 @@ class _JurnalMengajarScreenState extends State<JurnalMengajarScreen>
           'Accept': 'application/json',
           if (widget.token != null && widget.token!.isNotEmpty)
             'Authorization': 'Bearer ${widget.token}',
-          if (widget.identifier != null && widget.identifier!.isNotEmpty)
-            'X-User-Identifier': widget.identifier,
         },
       ),
     );
@@ -631,17 +630,33 @@ class _JurnalMengajarScreenState extends State<JurnalMengajarScreen>
       'teacher_id': ?_selectedTeacherId,
       if (mapelId != null) 'mata_pelajaran_id': '$mapelId',
       'class_id': ?classId,
-      'identifier': ?widget.identifier,
-      'token': ?widget.token,
     };
 
-    final uri = Uri.parse(
-      '${AppConfig.baseUrl}/guru/jurnal-mengajar/export',
-    ).replace(queryParameters: params);
+    if (format == 'pdf') {
+      final uri = Uri.parse(
+        '${AppConfig.baseUrl}/guru/jurnal-mengajar/export',
+      ).replace(queryParameters: params);
+      await PdfPrintUtil.printOrSavePdf(
+        context: context,
+        url: uri.toString(),
+        title: 'Laporan Jurnal Mengajar ($jenis)',
+        filename: 'Laporan_Jurnal_Mengajar_$jenis.pdf',
+        token: widget.token,
+      );
+      return;
+    }
 
     try {
+      final res = await _dio.post(
+        '/guru/jurnal-mengajar/export-link',
+        data: params,
+      );
+      final signedUrl = res.data?['data']?['url']?.toString();
+      if (signedUrl == null || signedUrl.isEmpty) {
+        throw Exception('Tautan unduhan tidak tersedia.');
+      }
       final launched = await launchUrl(
-        uri,
+        Uri.parse(signedUrl),
         mode: LaunchMode.externalApplication,
       );
       if (!launched && mounted) {

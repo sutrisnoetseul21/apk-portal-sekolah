@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/services/fcm_service.dart';
+import '../../../core/services/auth_session_service.dart';
 import '../../../core/storage/session_storage.dart';
 import '../../../core/widgets/school_logo_widget.dart';
 import '../../auth/screens/login_screen.dart';
@@ -396,8 +396,7 @@ class _DashboardSiswaScreenState extends State<DashboardSiswaScreen> {
               );
 
               if (confirm == true) {
-                await FcmService.instance.unregisterTokenWithBackend();
-                await SessionStorage.clearSession();
+                await AuthSessionService.logout();
                 if (context.mounted) {
                   Navigator.of(context).pushAndRemoveUntil(
                     MaterialPageRoute(builder: (_) => const LoginScreen()),

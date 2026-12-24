@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/auth_session_service.dart';
 import '../../../core/services/fcm_service.dart';
 import '../../../core/storage/session_storage.dart';
 import '../../guru/screens/dashboard_guru_screen.dart';
@@ -131,8 +132,33 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
     if (!mounted) return;
 
-    // Jika sesi login sudah tersimpan di perangkat, langsung masuk ke Portal tanpa login ulang
+    // Jika sesi login tersimpan, validasi token ke server sebelum masuk ke Portal
     if (savedSession != null) {
+      final isTokenValid = await AuthSessionService.isSessionTokenValid(
+        savedSession.token,
+      );
+      if (!isTokenValid) {
+        await SessionStorage.clearSession();
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(
+          PageRouteBuilder(
+            pageBuilder: (_, _, _) => LoginScreen(
+              initialSchoolName: _schoolName,
+              initialLogoBytes: _logoBytes,
+              initialLogoBase64: _logoBase64,
+              initialLogoUrl: _logoUrl,
+            ),
+            transitionsBuilder: (_, animation, _, child) {
+              return FadeTransition(opacity: animation, child: child);
+            },
+            transitionDuration: const Duration(milliseconds: 400),
+          ),
+        );
+        return;
+      }
+
+      if (!mounted) return;
+
       // Sinkronisasi token FCM & periksa notifikasi cold start
       FcmService.instance.registerTokenWithBackend(token: savedSession.token);
       FcmService.instance.checkInitialMessage();
