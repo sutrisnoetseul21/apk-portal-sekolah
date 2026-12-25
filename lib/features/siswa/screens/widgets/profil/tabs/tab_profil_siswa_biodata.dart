@@ -283,6 +283,107 @@ class TabProfilSiswaBiodata extends StatelessWidget {
             const Divider(color: Color(0xFFF1F5F9), height: 1),
             const SizedBox(height: 16),
 
+            // Status Review Wali Kelas (Pending / Ditolak)
+            if (profil.pendingChangeRequest != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFCD34D)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.hourglass_top_rounded,
+                          size: 18,
+                          color: Color(0xFFD97706),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Perubahan Menunggu Persetujuan Wali Kelas',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF92400E),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Usulan alamat: ${profil.pendingChangeRequest!.newAddress.isNotEmpty ? profil.pendingChangeRequest!.newAddress : '-'}',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        color: const Color(0xFF78350F),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Usulan No. HP: ${profil.pendingChangeRequest!.newNoHp.isNotEmpty ? profil.pendingChangeRequest!.newNoHp : '-'}',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        color: const Color(0xFF78350F),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ] else if (profil.lastReviewedRequest?.status == 'rejected') ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF1F2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFECDD3)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.cancel_outlined,
+                      size: 18,
+                      color: Color(0xFFE11D48),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Ajuan Perubahan Terakhir Ditolak',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF9F1239),
+                            ),
+                          ),
+                          if (profil.lastReviewedRequest!.rejectionReason != null &&
+                              profil.lastReviewedRequest!.rejectionReason!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              'Alasan: ${profil.lastReviewedRequest!.rejectionReason}',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11.5,
+                                color: const Color(0xFF881337),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+
             // Alamat Domisili
             Text(
               'Alamat Tempat Tinggal *',
@@ -426,7 +527,35 @@ class TabProfilSiswaBiodata extends StatelessWidget {
 
             const SizedBox(height: 20),
 
-            // Tombol Simpan
+            // Info mekanisme moderasi Wali Kelas
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFBFDBFE)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFF2563EB)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Perubahan alamat & No. HP siswa akan ditinjau dan disetujui oleh Wali Kelas terlebih dahulu.',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        color: const Color(0xFF1E40AF),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // Tombol Ajukan Perubahan Data
             ElevatedButton.icon(
               onPressed: isSavingKontak ? null : onSaveKontak,
               icon: isSavingKontak
@@ -435,13 +564,19 @@ class TabProfilSiswaBiodata extends StatelessWidget {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                     )
-                  : const Icon(Icons.save_rounded, size: 18),
+                  : const Icon(Icons.send_rounded, size: 17),
               label: Text(
-                isSavingKontak ? 'Menyimpan...' : 'Simpan Perubahan Kontak',
+                isSavingKontak
+                    ? 'Mengirim Ajuan...'
+                    : (profil.pendingChangeRequest != null
+                        ? 'Perbarui Ajuan'
+                        : 'Ajukan Perubahan Data'),
                 style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 13),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF059669), // Emerald
+                backgroundColor: profil.pendingChangeRequest != null
+                    ? const Color(0xFFD97706)
+                    : const Color(0xFF059669),
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 13),
                 elevation: 0,

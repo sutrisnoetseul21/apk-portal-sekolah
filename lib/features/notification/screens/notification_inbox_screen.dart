@@ -5,6 +5,7 @@ import '../../../core/storage/session_storage.dart';
 import '../../../core/utils/notification_router.dart';
 import '../models/notification_item_model.dart';
 import '../services/notification_service.dart';
+import '../widgets/notification_detail_dialog.dart';
 
 /// Layar Pusat Notifikasi (In-App Notification Inbox)
 class NotificationInboxScreen extends StatefulWidget {
@@ -110,12 +111,26 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
       });
     }
 
-    // 2. Arahkan ke modul terkait
-    NotificationRouter.handlePayload({
-      'type': item.type,
-      'id': item.relatedId,
-      'related_id': item.relatedId,
-    });
+    // 2. Tampilkan pop-up detail notifikasi lengkap terlebih dahulu
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => NotificationDetailDialog(
+        item: item,
+        icon: _getIcon(item.type, item.eventStatus),
+        iconColor: _getIconColor(item.type, item.eventStatus),
+        iconBgColor: _getIconBgColor(item.type, item.eventStatus),
+        onOpenAction: NotificationDetailDialog.getActionLabel(item.type) != null
+            ? () {
+                NotificationRouter.handlePayload({
+                  'type': item.type,
+                  'id': item.relatedId,
+                  'related_id': item.relatedId,
+                });
+              }
+            : null,
+      ),
+    );
   }
 
   Color _getIconBgColor(String type, String? eventStatus) {
@@ -123,14 +138,21 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
       case 'attendance_status':
         return eventStatus == 'telat' ? Colors.orange.shade100 : Colors.red.shade100;
       case 'leave_approval':
+      case 'leave_request':
       case 'leave_result':
         return Colors.green.shade100;
       case 'spikap':
+      case 'spikap_laporan':
+      case 'spikap_status_update':
         return Colors.amber.shade100;
       case 'consultation':
+      case 'konsultasi_guru_wali':
         return Colors.purple.shade100;
       case 'jurnal_tidak_mengikuti':
         return Colors.red.shade100;
+      case 'profile_change_request':
+      case 'profile_change_result':
+        return Colors.teal.shade100;
       default:
         return Colors.blue.shade100;
     }
@@ -141,14 +163,21 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
       case 'attendance_status':
         return eventStatus == 'telat' ? Icons.access_time_filled : Icons.cancel;
       case 'leave_approval':
+      case 'leave_request':
       case 'leave_result':
         return Icons.assignment_turned_in;
       case 'spikap':
+      case 'spikap_laporan':
+      case 'spikap_status_update':
         return Icons.shield_outlined;
       case 'consultation':
+      case 'konsultasi_guru_wali':
         return Icons.chat_bubble_outline;
       case 'jurnal_tidak_mengikuti':
         return Icons.warning_amber_rounded;
+      case 'profile_change_request':
+      case 'profile_change_result':
+        return Icons.manage_accounts_rounded;
       default:
         return Icons.notifications;
     }
@@ -159,14 +188,21 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
       case 'attendance_status':
         return eventStatus == 'telat' ? Colors.orange.shade800 : Colors.red.shade800;
       case 'leave_approval':
+      case 'leave_request':
       case 'leave_result':
         return Colors.green.shade800;
       case 'spikap':
+      case 'spikap_laporan':
+      case 'spikap_status_update':
         return Colors.amber.shade900;
       case 'consultation':
+      case 'konsultasi_guru_wali':
         return Colors.purple.shade800;
       case 'jurnal_tidak_mengikuti':
         return Colors.red.shade800;
+      case 'profile_change_request':
+      case 'profile_change_result':
+        return Colors.teal.shade800;
       default:
         return AppColors.primary;
     }

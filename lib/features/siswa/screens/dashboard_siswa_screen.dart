@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/services/auth_session_service.dart';
 import '../../../core/storage/session_storage.dart';
+import '../../../core/widgets/logout_confirmation_dialog.dart';
 import '../../../core/widgets/school_logo_widget.dart';
-import '../../auth/screens/login_screen.dart';
 import '../../notification/screens/notification_inbox_screen.dart';
 import '../models/siswa_dashboard_model.dart';
 import '../services/siswa_dashboard_service.dart';
+import '../services/siswa_guru_wali_service.dart';
+import 'form_curhat_siswa_screen.dart';
 import 'form_ijin_siswa_screen.dart';
+import 'form_spikap_siswa_screen.dart';
 import 'guru_wali_siswa_screen.dart';
 import 'ijin_kehadiran_siswa_screen.dart';
 import 'kartu_siswa_screen.dart';
@@ -16,6 +18,7 @@ import 'perpustakaan_siswa_screen.dart';
 import 'presensi_siswa_screen.dart';
 import 'profil_siswa_screen.dart';
 import 'spikap_siswa_screen.dart';
+import 'widgets/dashboard/dialogs/dialog_pilihan_menu_siswa.dart';
 import 'widgets/dashboard/grid/dashboard_siswa_menu_grid.dart';
 import 'widgets/dashboard/modals/dialog_quick_barcode.dart';
 import 'widgets/dashboard/sections/dashboard_siswa_barcode_card.dart';
@@ -184,17 +187,23 @@ class _DashboardSiswaScreenState extends State<DashboardSiswaScreen> {
       context,
       pendingLeavesCount: pendingCount,
       onAjukanIjinBaru: () {
-        Navigator.push(
+        DialogPilihJenisIjinSiswa.show(
           context,
-          MaterialPageRoute(
-            builder: (_) => FormIjinSiswaScreen(
-              identifier: currentIdentifier,
-              studentName: currentStudentName,
-              schoolName: _schoolName,
-              token: widget.token,
-            ),
-          ),
-        ).then((_) => _fetchSummary());
+          onSelectType: (selectedType) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => FormIjinSiswaScreen(
+                  identifier: currentIdentifier,
+                  studentName: currentStudentName,
+                  schoolName: _schoolName,
+                  token: widget.token,
+                  initialType: selectedType,
+                ),
+              ),
+            ).then((_) => _fetchSummary());
+          },
+        );
       },
       onLihatRiwayat: () {
         Navigator.push(
@@ -214,42 +223,82 @@ class _DashboardSiswaScreenState extends State<DashboardSiswaScreen> {
     );
   }
 
-  void _navigateToGuruWali() async {
+  void _navigateToGuruWali() {
     final currentStudentName = _summary?.student.name ?? widget.studentName;
     final currentIdentifier = _summary?.student.nisn ?? widget.identifier;
+    final activeCounselingCount = _summary?.quickStats.activeCounselingCount ?? 0;
+    final hasGuruWali = _summary?.features.hasGuruWali ?? true;
 
-    await Navigator.push(
+    DialogPilihanGuruWaliSiswa.show(
       context,
-      MaterialPageRoute(
-        builder: (_) => GuruWaliSiswaScreen(
-          identifier: currentIdentifier,
-          studentName: currentStudentName,
-          schoolName: _schoolName,
+      activeCounselingCount: activeCounselingCount,
+      hasGuruWali: hasGuruWali,
+      onBuatKonsultasi: () {
+        final service = SiswaGuruWaliService.create(
           token: widget.token,
-        ),
-      ),
+          identifier: currentIdentifier,
+        );
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => FormCurhatSiswaScreen(
+              service: service,
+              identifier: currentIdentifier,
+            ),
+          ),
+        ).then((_) => _fetchSummary());
+      },
+      onLihatRiwayat: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => GuruWaliSiswaScreen(
+              identifier: currentIdentifier,
+              studentName: currentStudentName,
+              schoolName: _schoolName,
+              token: widget.token,
+            ),
+          ),
+        ).then((_) => _fetchSummary());
+      },
     );
-
-    _fetchSummary();
   }
 
-  void _navigateToSpikap() async {
+  void _navigateToSpikap() {
     final currentStudentName = _summary?.student.name ?? widget.studentName;
     final currentIdentifier = _summary?.student.nisn ?? widget.identifier;
+    final reportsCount = _summary?.quickStats.spikapReportsCount ?? 0;
 
-    await Navigator.push(
+    DialogPilihanSpikapSiswa.show(
       context,
-      MaterialPageRoute(
-        builder: (_) => SpikapSiswaScreen(
-          identifier: currentIdentifier,
-          studentName: currentStudentName,
-          schoolName: _schoolName,
-          token: widget.token,
-        ),
-      ),
+      reportsCount: reportsCount,
+      onBuatLaporan: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => FormSpikapSiswaScreen(
+              identifier: currentIdentifier,
+              studentName: currentStudentName,
+              schoolName: _schoolName,
+              token: widget.token,
+            ),
+          ),
+        ).then((_) => _fetchSummary());
+      },
+      onLihatRiwayat: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => SpikapSiswaScreen(
+              identifier: currentIdentifier,
+              studentName: currentStudentName,
+              schoolName: _schoolName,
+              token: widget.token,
+            ),
+          ),
+        ).then((_) => _fetchSummary());
+      },
     );
-
-    _fetchSummary();
   }
 
   void _navigateToPerpustakaan() async {
@@ -371,40 +420,10 @@ class _DashboardSiswaScreenState extends State<DashboardSiswaScreen> {
           IconButton(
             icon: const Icon(Icons.logout_rounded),
             tooltip: 'Keluar Portal',
-            onPressed: () async {
-              final confirm = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                  title: const Text('Keluar dari Portal Siswa?'),
-                  content: const Text('Apakah Anda yakin ingin keluar dari akun ini?'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('Batal'),
-                    ),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFDC2626),
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Ya, Keluar'),
-                    ),
-                  ],
-                ),
-              );
-
-              if (confirm == true) {
-                await AuthSessionService.logout();
-                if (context.mounted) {
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    (route) => false,
-                  );
-                }
-              }
-            },
+            onPressed: () => LogoutConfirmationDialog.confirmAndLogout(
+              context,
+              portalLabel: 'Portal Siswa',
+            ),
           ),
         ],
       ),

@@ -636,12 +636,13 @@ class _JurnalMengajarScreenState extends State<JurnalMengajarScreen>
       final uri = Uri.parse(
         '${AppConfig.baseUrl}/guru/jurnal-mengajar/export',
       ).replace(queryParameters: params);
-      await PdfPrintUtil.printOrSavePdf(
+      await PdfPrintUtil.downloadPdf(
         context: context,
         url: uri.toString(),
         title: 'Laporan Jurnal Mengajar ($jenis)',
         filename: 'Laporan_Jurnal_Mengajar_$jenis.pdf',
         token: widget.token,
+        identifier: widget.identifier,
       );
       return;
     }

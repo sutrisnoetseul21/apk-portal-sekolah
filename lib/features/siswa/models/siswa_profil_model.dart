@@ -1,3 +1,48 @@
+/// Model Status Ajuan Perubahan Alamat / No. HP Siswa
+class SiswaProfileChangeRequestInfo {
+  final String id;
+  final String status; // 'pending' | 'approved' | 'rejected'
+  final String oldAddress;
+  final String newAddress;
+  final String oldNoHp;
+  final String newNoHp;
+  final String? rejectionReason;
+  final String? reviewedByName;
+  final String? reviewedAt;
+  final String? createdAt;
+  final String? updatedAt;
+
+  const SiswaProfileChangeRequestInfo({
+    required this.id,
+    required this.status,
+    this.oldAddress = '',
+    this.newAddress = '',
+    this.oldNoHp = '',
+    this.newNoHp = '',
+    this.rejectionReason,
+    this.reviewedByName,
+    this.reviewedAt,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  factory SiswaProfileChangeRequestInfo.fromJson(Map<String, dynamic> json) {
+    return SiswaProfileChangeRequestInfo(
+      id: json['id']?.toString() ?? '',
+      status: json['status']?.toString() ?? 'pending',
+      oldAddress: json['old_address']?.toString() ?? '',
+      newAddress: json['new_address']?.toString() ?? '',
+      oldNoHp: json['old_no_hp']?.toString() ?? '',
+      newNoHp: json['new_no_hp']?.toString() ?? '',
+      rejectionReason: json['rejection_reason']?.toString(),
+      reviewedByName: json['reviewed_by_name']?.toString(),
+      reviewedAt: json['reviewed_at']?.toString(),
+      createdAt: json['created_at']?.toString(),
+      updatedAt: json['updated_at']?.toString(),
+    );
+  }
+}
+
 class SiswaProfilDetail {
   final String studentId;
   final String? userId;
@@ -26,6 +71,8 @@ class SiswaProfilDetail {
   final String pekerjaanWali;
   final String noHpOrangTua;
   final String barcodeCode;
+  final SiswaProfileChangeRequestInfo? pendingChangeRequest;
+  final SiswaProfileChangeRequestInfo? lastReviewedRequest;
 
   const SiswaProfilDetail({
     required this.studentId,
@@ -55,9 +102,14 @@ class SiswaProfilDetail {
     required this.pekerjaanWali,
     required this.noHpOrangTua,
     required this.barcodeCode,
+    this.pendingChangeRequest,
+    this.lastReviewedRequest,
   });
 
   factory SiswaProfilDetail.fromJson(Map<String, dynamic> json) {
+    final pendingJson = json['pending_change_request'];
+    final reviewedJson = json['last_reviewed_request'];
+
     return SiswaProfilDetail(
       studentId: json['student_id']?.toString() ?? '',
       userId: json['user_id']?.toString(),
@@ -86,6 +138,12 @@ class SiswaProfilDetail {
       pekerjaanWali: json['pekerjaan_wali']?.toString() ?? '-',
       noHpOrangTua: json['no_hp_orang_tua']?.toString() ?? '-',
       barcodeCode: json['barcode_code']?.toString() ?? '',
+      pendingChangeRequest: pendingJson is Map<String, dynamic>
+          ? SiswaProfileChangeRequestInfo.fromJson(pendingJson)
+          : null,
+      lastReviewedRequest: reviewedJson is Map<String, dynamic>
+          ? SiswaProfileChangeRequestInfo.fromJson(reviewedJson)
+          : null,
     );
   }
 
@@ -94,6 +152,8 @@ class SiswaProfilDetail {
     String? noHp,
     String? noHpOrangTua,
     String? photoUrl,
+    SiswaProfileChangeRequestInfo? pendingChangeRequest,
+    SiswaProfileChangeRequestInfo? lastReviewedRequest,
   }) {
     return SiswaProfilDetail(
       studentId: studentId,
@@ -123,6 +183,8 @@ class SiswaProfilDetail {
       pekerjaanWali: pekerjaanWali,
       noHpOrangTua: noHpOrangTua ?? this.noHpOrangTua,
       barcodeCode: barcodeCode,
+      pendingChangeRequest: pendingChangeRequest ?? this.pendingChangeRequest,
+      lastReviewedRequest: lastReviewedRequest ?? this.lastReviewedRequest,
     );
   }
 }
@@ -148,4 +210,3 @@ class SiswaProfilResponse {
     );
   }
 }
-

@@ -5,7 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/image_compress_util.dart';
 import '../models/siswa_ijin_model.dart';
 import '../services/siswa_ijin_service.dart';
-import 'widgets/form_ijin/sections/form_ijin_type_selector.dart';
+import 'widgets/dashboard/dialogs/dialog_pilihan_menu_siswa.dart';
 import 'widgets/form_ijin/sections/form_ijin_date_picker_section.dart';
 import 'widgets/form_ijin/sections/form_ijin_holiday_notice.dart';
 import 'widgets/form_ijin/sections/form_ijin_photo_uploader.dart';
@@ -16,6 +16,7 @@ class FormIjinSiswaScreen extends StatefulWidget {
   final String studentName;
   final String schoolName;
   final String? token;
+  final String initialType; // 'sakit' | 'ijin'
 
   const FormIjinSiswaScreen({
     super.key,
@@ -23,6 +24,7 @@ class FormIjinSiswaScreen extends StatefulWidget {
     required this.studentName,
     this.schoolName = '',
     this.token,
+    this.initialType = 'sakit',
   });
 
   @override
@@ -34,7 +36,7 @@ class _FormIjinSiswaScreenState extends State<FormIjinSiswaScreen> {
   late SiswaIjinService _service;
 
   // Form State
-  String _selectedType = 'sakit'; // 'sakit' | 'ijin'
+  late String _selectedType; // 'sakit' | 'ijin'
   DateTime _startDate = DateTime.now();
   int _durationDays = 1;
   final TextEditingController _reasonController = TextEditingController();
@@ -53,6 +55,9 @@ class _FormIjinSiswaScreenState extends State<FormIjinSiswaScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedType = (widget.initialType == 'ijin' || widget.initialType == 'sakit')
+        ? widget.initialType
+        : 'sakit';
     _service = SiswaIjinService.create(
       token: widget.token,
       identifier: widget.identifier,
@@ -388,6 +393,98 @@ class _FormIjinSiswaScreenState extends State<FormIjinSiswaScreen> {
     );
   }
 
+  Widget _buildSelectedTypeBanner() {
+    final bool isSakit = _selectedType == 'sakit';
+    final Color primaryColor = isSakit ? const Color(0xFFE11D48) : const Color(0xFF2563EB);
+    final Color bgColor = isSakit ? const Color(0xFFFFF1F2) : const Color(0xFFEFF6FF);
+    final Color borderColor = isSakit ? const Color(0xFFFECDD3) : const Color(0xFFBFDBFE);
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor, width: 1.2),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: primaryColor,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              isSakit ? Icons.medical_services_rounded : Icons.event_note_rounded,
+              color: Colors.white,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Jenis Pengajuan',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: primaryColor,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  isSakit ? 'Izin Sakit' : 'Izin Keperluan',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                Text(
+                  isSakit
+                      ? 'Sakit / kurang sehat'
+                      : 'Keperluan keluarga / urusan penting',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              DialogPilihJenisIjinSiswa.show(
+                context,
+                onSelectType: (type) {
+                  if (mounted) {
+                    setState(() => _selectedType = type);
+                  }
+                },
+              );
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: primaryColor,
+              backgroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: BorderSide(color: borderColor),
+              ),
+            ),
+            child: const Text(
+              'Ganti',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -426,11 +523,8 @@ class _FormIjinSiswaScreenState extends State<FormIjinSiswaScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. Selector Tipe Permohonan (Sakit vs Ijin)
-              FormIjinTypeSelector(
-                selectedType: _selectedType,
-                onTypeChanged: (type) => setState(() => _selectedType = type),
-              ),
+              // 1. Banner Jenis Terpilih + tombol Ganti (membuka Pop-up Tahap 2)
+              _buildSelectedTypeBanner(),
 
               const SizedBox(height: 18),
 

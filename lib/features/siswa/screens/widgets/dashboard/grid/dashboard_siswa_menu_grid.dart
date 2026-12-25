@@ -28,12 +28,12 @@ class DashboardSiswaMenuGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cards = [
-      // MENU 1: Presensi
+      // MENU 1: Presensi Kehadiran
       SiswaMenuBoxCard(
         number: 1,
-        title: 'Presensi & Akademik',
+        title: 'Presensi Kehadiran',
         description:
-            'Pantau catatan kehadiran harian, jam scan masuk/pulang, sholat dhuhur, dan matriks kalender bulanan.',
+            'Pantau catatan kehadiran harian, jam scan masuk/pulang, sholat, KBM, dan ekstrakurikuler.',
         badgeText: 'Kalender & Rekap',
         icon: Icons.calendar_month_rounded,
         accentColor: const Color(0xFF059669),

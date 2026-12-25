@@ -39,10 +39,11 @@ class DialogKartuDigitalSiswa extends StatelessWidget {
   }
 
   Future<void> _openPdf(BuildContext context, String urlString, String title) async {
-    await PdfPrintUtil.printOrSavePdf(
+    await PdfPrintUtil.downloadPdf(
       context: context,
       url: urlString,
       title: title,
+      token: service.token,
       identifier: service.identifier,
     );
   }

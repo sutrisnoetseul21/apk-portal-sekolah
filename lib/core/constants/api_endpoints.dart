@@ -18,7 +18,9 @@ class ApiEndpoints {
   static const String siswaDashboardSummary = '/siswa/dashboard-summary';
   static const String siswaAkademikDashboard = '/siswa/akademik/dashboard';
   static const String siswaSholatDhuhurDashboard = '/siswa/sholat-dhuhur/dashboard';
+  static const String siswaSholatDhuhaDashboard = '/siswa/sholat-dhuha/dashboard';
   static const String siswaPresensiKbmDashboard = '/siswa/presensi-kbm/dashboard';
+  static const String siswaEkstrakurikulerDashboard = '/siswa/ekstrakurikuler/dashboard';
   static const String siswaIjinKehadiran = '/siswa/ijin-kehadiran';
   static const String siswaIjinCheckHolidays = '/siswa/ijin-kehadiran/check-holidays';
   static String siswaIjinDetail(String id) => '/siswa/ijin-kehadiran/$id';
@@ -138,6 +140,29 @@ class ApiEndpoints {
       '/guru/data-siswa/cetak-kartu-massal';
   static const String guruDataSiswaCetakBiodataMassal =
       '/guru/data-siswa/cetak-biodata-massal';
+  static const String guruDataSiswaChangeRequests =
+      '/guru/data-siswa/change-requests';
+  static String guruDataSiswaChangeRequestApprove(String id) =>
+      '/guru/data-siswa/change-requests/$id/approve';
+  static String guruDataSiswaChangeRequestReject(String id) =>
+      '/guru/data-siswa/change-requests/$id/reject';
+
+  // Menu 2B: Presensi Sholat Dhuha (/guru/sholat-dhuha/*)
+  static const String guruSholatDhuhaDashboard = '/guru/sholat-dhuha/dashboard';
+  static const String guruSholatDhuhaManualInput =
+      '/guru/sholat-dhuha/manual-input';
+  static const String guruSholatDhuhaSyncMorning =
+      '/guru/sholat-dhuha/sync-morning';
+  static const String guruSholatDhuhaSendWa = '/guru/sholat-dhuha/send-wa';
+  static const String guruSholatDhuhaExport = '/guru/sholat-dhuha/export';
+
+  // Menu 2C: Presensi Ekstrakurikuler Pembina (/guru/ekstrakurikuler/*)
+  static const String guruEkskulDashboard = '/guru/ekstrakurikuler/dashboard';
+  static const String guruEkskulPertemuan = '/guru/ekstrakurikuler/pertemuan';
+  static String guruEkskulPertemuanDetail(String id) =>
+      '/guru/ekstrakurikuler/pertemuan/$id';
+  static String guruEkskulPertemuanPresensi(String id) =>
+      '/guru/ekstrakurikuler/pertemuan/$id/presensi';
 
   // Menu 7: SPIKAP (/portal-guru/spikap/*)
   static const String guruSpikapCheckAccess = '/guru/spikap/check-access';

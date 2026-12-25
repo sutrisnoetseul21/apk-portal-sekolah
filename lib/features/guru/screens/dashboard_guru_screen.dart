@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/services/auth_session_service.dart';
 import '../../../core/storage/session_storage.dart';
+import '../../../core/widgets/logout_confirmation_dialog.dart';
 import '../../../core/widgets/school_logo_widget.dart';
-import '../../auth/screens/login_screen.dart';
 import '../../notification/screens/notification_inbox_screen.dart';
 import '../models/guru_profil_model.dart';
 import 'data_siswa_screen.dart';
@@ -14,10 +13,14 @@ import 'guru_wali_screen.dart';
 import 'ijin_kehadiran_screen.dart';
 import 'jurnal_mengajar_screen.dart';
 import 'perpustakaan_screen.dart';
+import 'presensi_ekskul_guru_screen.dart';
 import 'presensi_kelas_screen.dart';
+import 'presensi_sholat_dhuha_screen.dart';
 import 'presensi_sholat_dhuhur_screen.dart';
 import 'profil_guru_screen.dart';
+import 'spikap_detail_screen.dart';
 import 'spikap_screen.dart';
+import 'widgets/dashboard/dialogs/dialog_pilihan_menu_guru.dart';
 import 'widgets/dashboard/grid/dashboard_guru_menu_grid.dart';
 import 'widgets/dashboard/sections/dashboard_guru_hero_banner.dart';
 import 'widgets/dashboard/sections/dashboard_guru_notification_banners.dart';
@@ -58,13 +61,23 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
   int _pendingLeaveCount = 0;
   int _approvedLeaveCount = 0;
   int _rejectedLeaveCount = 0;
+  int _pendingProfileChangeCount = 0;
   int _activeBooksCount = 0;
   int _pendingKonsultasiCount = 0;
   int _spikapCount = 0;
+  bool _canAccessAkademik = false;
+  bool _canAccessIjin = false;
+  bool _canAccessGuruWali = false;
   bool _canAccessSpikap = false;
+  bool _canAccessEkskul = false;
+  int _ekskulBinaanCount = 0;
   String _spikapRoleLabel = 'Guru Mata Pelajaran';
   int _spikapDaruratCount = 0;
+  int? _spikapSingleDaruratId;
+  String? _spikapSingleDaruratTicket;
   bool _enableSholatDhuhur = true;
+  bool _enableSholatDhuha = false;
+  bool _enableEkstrakurikuler = true;
   String? _resolvedTeacherName;
   String? _schoolLogoUrl;
   String? _schoolLogoBase64;
@@ -139,17 +152,37 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
                 (d['approved_leave_count'] as num?)?.toInt() ?? 0;
             _rejectedLeaveCount =
                 (d['rejected_leave_count'] as num?)?.toInt() ?? 0;
+            _pendingProfileChangeCount =
+                (d['pending_profile_change_count'] as num?)?.toInt() ?? 0;
             _activeBooksCount =
                 (d['active_books_count'] as num?)?.toInt() ?? 0;
             _pendingKonsultasiCount =
                 (d['pending_konsultasi_count'] as num?)?.toInt() ?? 0;
             _spikapCount = (d['spikap_count'] as num?)?.toInt() ?? 0;
+            _canAccessAkademik = d.containsKey('can_access_akademik')
+                ? d['can_access_akademik'] == true
+                : _kelasAmpuCount > 0;
+            _canAccessIjin = d.containsKey('can_access_ijin')
+                ? d['can_access_ijin'] == true
+                : _kelasAmpuCount > 0;
+            _canAccessGuruWali = d.containsKey('can_access_guru_wali')
+                ? d['can_access_guru_wali'] == true
+                : false;
             _canAccessSpikap = d['can_access_spikap'] == true;
             _spikapRoleLabel =
                 d['spikap_role_label']?.toString() ?? 'Guru Mata Pelajaran';
             _spikapDaruratCount =
                 (d['spikap_darurat_count'] as num?)?.toInt() ?? 0;
+            _spikapSingleDaruratId =
+                (d['spikap_single_darurat_id'] as num?)?.toInt();
+            _spikapSingleDaruratTicket =
+                d['spikap_single_darurat_ticket']?.toString();
             _enableSholatDhuhur = d['enable_sholat_dhuhur'] != false;
+            _enableSholatDhuha = d['enable_sholat_dhuha'] == true;
+            _enableEkstrakurikuler = d['enable_ekstrakurikuler'] != false;
+            _canAccessEkskul = d['can_access_ekskul'] == true;
+            _ekskulBinaanCount =
+                (d['ekskul_binaan_count'] as num?)?.toInt() ?? 0;
           });
         }
       }
@@ -171,11 +204,55 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
         .then((_) => _fetchSummary());
   }
 
-  void _openSholatDhuhurMenu() {
+  void _openSholatMenu() {
+    if (_enableSholatDhuhur && _enableSholatDhuha) {
+      DialogPilihanPresensiSholat.show(
+        context,
+        onPilihDhuhur: _openSholatDhuhurScreen,
+        onPilihDhuha: _openSholatDhuhaScreen,
+      );
+    } else if (_enableSholatDhuha) {
+      _openSholatDhuhaScreen();
+    } else {
+      _openSholatDhuhurScreen();
+    }
+  }
+
+  void _openSholatDhuhurScreen() {
     Navigator.of(context)
         .push(
           MaterialPageRoute(
             builder: (_) => PresensiSholatDhuhurScreen(
+              teacherName: _resolvedTeacherName ?? widget.teacherName,
+              token: widget.token,
+              identifier: widget.identifier,
+              schoolName: widget.schoolName,
+            ),
+          ),
+        )
+        .then((_) => _fetchSummary());
+  }
+
+  void _openSholatDhuhaScreen() {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => PresensiSholatDhuhaScreen(
+              teacherName: _resolvedTeacherName ?? widget.teacherName,
+              token: widget.token,
+              identifier: widget.identifier,
+              schoolName: widget.schoolName,
+            ),
+          ),
+        )
+        .then((_) => _fetchSummary());
+  }
+
+  void _openEkskulMenu() {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => PresensiEkskulGuruScreen(
               teacherName: _resolvedTeacherName ?? widget.teacherName,
               token: widget.token,
               identifier: widget.identifier,
@@ -223,6 +300,9 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
   }
 
   void _openIjinMenu() {
+    // Jika ada permohonan menunggu -> langsung arahkan ke tab pending;
+    // jika tidak ada -> langsung buka menu biasa (semua daftar) tanpa pop-up.
+    final targetTab = _pendingLeaveCount > 0 ? 'pending' : 'all';
     Navigator.of(context)
         .push(
           MaterialPageRoute(
@@ -231,6 +311,7 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
               token: widget.token,
               identifier: widget.identifier,
               schoolName: widget.schoolName,
+              initialTab: targetTab,
             ),
           ),
         )
@@ -238,6 +319,42 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
   }
 
   void _openGuruWaliMenu() {
+    DialogPilihanGuruWali.show(
+      context,
+      pendingKonsultasiCount: _pendingKonsultasiCount,
+      onTambahJurnalKlasikal: () {
+        Navigator.of(context)
+            .push(
+              MaterialPageRoute(
+                builder: (_) => GuruWaliScreen(
+                  teacherName: _resolvedTeacherName ?? widget.teacherName,
+                  token: widget.token,
+                  identifier: widget.identifier,
+                  schoolName: widget.schoolName,
+                  openKlasikalOnStart: true,
+                ),
+              ),
+            )
+            .then((_) => _fetchSummary());
+      },
+      onBukaMenuGuruWali: () {
+        Navigator.of(context)
+            .push(
+              MaterialPageRoute(
+                builder: (_) => GuruWaliScreen(
+                  teacherName: _resolvedTeacherName ?? widget.teacherName,
+                  token: widget.token,
+                  identifier: widget.identifier,
+                  schoolName: widget.schoolName,
+                ),
+              ),
+            )
+            .then((_) => _fetchSummary());
+      },
+    );
+  }
+
+  void _openKonsultasiGuruWaliDirect() {
     Navigator.of(context)
         .push(
           MaterialPageRoute(
@@ -246,13 +363,14 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
               token: widget.token,
               identifier: widget.identifier,
               schoolName: widget.schoolName,
+              initialTabIndex: 2, // Tab Ruang Aman Cerita
             ),
           ),
         )
         .then((_) => _fetchSummary());
   }
 
-  void _openDataSiswaMenu() {
+  void _openDataSiswaMenu({bool openProfileChangeReview = false}) {
     Navigator.of(context)
         .push(
           MaterialPageRoute(
@@ -261,6 +379,7 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
               token: widget.token,
               identifier: widget.identifier,
               schoolName: widget.schoolName,
+              openProfileChangeReview: openProfileChangeReview,
             ),
           ),
         )
@@ -276,6 +395,27 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
       return;
     }
 
+    // Jika ada tepat 1 laporan darurat aktif -> langsung buka detail siswa tersebut
+    if (_spikapDaruratCount == 1 && _spikapSingleDaruratId != null) {
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute(
+              builder: (_) => SpikapDetailScreen(
+                laporanId: _spikapSingleDaruratId!,
+                ticketNumber:
+                    _spikapSingleDaruratTicket ?? 'SPIKAP-#$_spikapSingleDaruratId',
+                teacherName: _resolvedTeacherName ?? widget.teacherName,
+                token: widget.token,
+                identifier: widget.identifier,
+                schoolName: widget.schoolName,
+              ),
+            ),
+          )
+          .then((_) => _fetchSummary());
+      return;
+    }
+
+    // Jika ada >= 2 laporan darurat aktif -> buka Kotak Masuk dengan filter Darurat aktif
     Navigator.of(context)
         .push(
           MaterialPageRoute(
@@ -284,6 +424,7 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
               token: widget.token,
               identifier: widget.identifier,
               schoolName: widget.schoolName,
+              initialSifat: _spikapDaruratCount >= 2 ? 'darurat' : '',
             ),
           ),
         )
@@ -388,48 +529,10 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
           IconButton(
             icon: const Icon(Icons.logout_rounded),
             tooltip: 'Keluar Portal',
-            onPressed: () async {
-              final confirm = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  title: const Text(
-                    'Keluar dari Portal?',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
-                  ),
-                  content: const Text(
-                    'Apakah Anda yakin ingin keluar dari akun Portal Guru?',
-                    style: TextStyle(fontSize: 13),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('Batal'),
-                    ),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFDC2626),
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Ya, Keluar'),
-                    ),
-                  ],
-                ),
-              );
-
-              if (confirm == true) {
-                await AuthSessionService.logout();
-                if (context.mounted) {
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    (route) => false,
-                  );
-                }
-              }
-            },
+            onPressed: () => LogoutConfirmationDialog.confirmAndLogout(
+              context,
+              portalLabel: 'Portal Guru',
+            ),
           ),
         ],
       ),
@@ -448,17 +551,24 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
                 onTapProfile: () => _openProfilMenu(),
               ),
 
-              // 2. In-App Notification Banners (Pending Leave & Konsultasi)
+              // 2. In-App Notification Banners (SPIKAP Darurat, Izin, Perubahan Profil, & Konsultasi)
               DashboardGuruNotificationBanners(
-                pendingLeaveCount: _pendingLeaveCount,
-                pendingKonsultasiCount: _pendingKonsultasiCount,
+                spikapDaruratCount: _canAccessSpikap ? _spikapDaruratCount : 0,
+                pendingLeaveCount: _canAccessIjin ? _pendingLeaveCount : 0,
+                pendingProfileChangeCount:
+                    _canAccessAkademik ? _pendingProfileChangeCount : 0,
+                pendingKonsultasiCount:
+                    _canAccessGuruWali ? _pendingKonsultasiCount : 0,
+                onTapSpikapDarurat: _openSpikapMenu,
                 onTapLeave: _openIjinMenu,
-                onTapKonsultasi: _openGuruWaliMenu,
+                onTapProfileChange: () =>
+                    _openDataSiswaMenu(openProfileChangeReview: true),
+                onTapKonsultasi: _openKonsultasiGuruWaliDirect,
               ),
 
               const SizedBox(height: 20),
 
-              // 3. Header Pintasan 9 Menu Utama
+              // 3. Header Pintasan Menu Utama
               const Row(
                 children: [
                   Icon(
@@ -479,7 +589,7 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
               ),
               const SizedBox(height: 3),
               const Text(
-                'Akses cepat ke modul operasional harian guru dan wali kelas:',
+                'Akses cepat ke modul sesuai tugas dan peran Anda:',
                 style: TextStyle(
                   fontSize: 11.5,
                   color: AppColors.textSecondary,
@@ -488,22 +598,31 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
 
               const SizedBox(height: 14),
 
-              // 4. Grid 9 Menu Portal Guru (1 Kolom HP / 3 Kolom Tablet)
+              // 4. Grid Menu Portal Guru Sesuai Peran (1 Kolom HP / 3 Kolom Tablet)
               DashboardGuruMenuGrid(
                 kelasAmpuCount: _kelasAmpuCount,
                 enableSholatDhuhur: _enableSholatDhuhur,
+                enableSholatDhuha: _enableSholatDhuha,
+                enableEkstrakurikuler: _enableEkstrakurikuler,
+                canAccessAkademik: _canAccessAkademik,
+                canAccessIjin: _canAccessIjin,
+                canAccessGuruWali: _canAccessGuruWali,
+                canAccessEkskul: _canAccessEkskul,
+                ekskulBinaanCount: _ekskulBinaanCount,
                 jurnalHariIniCount: _jurnalHariIniCount,
                 totalJurnalCount: _totalJurnalCount,
                 pendingLeaveCount: _pendingLeaveCount,
                 approvedLeaveCount: _approvedLeaveCount,
                 rejectedLeaveCount: _rejectedLeaveCount,
+                pendingProfileChangeCount: _pendingProfileChangeCount,
                 pendingKonsultasiCount: _pendingKonsultasiCount,
                 activeBooksCount: _activeBooksCount,
                 spikapCount: _spikapCount,
                 spikapDaruratCount: _spikapDaruratCount,
                 canAccessSpikap: _canAccessSpikap,
                 onTapPresensi: _openPresensiMenu,
-                onTapSholat: _openSholatDhuhurMenu,
+                onTapSholat: _openSholatMenu,
+                onTapEkskul: _openEkskulMenu,
                 onTapJurnal: _openJurnalMengajarMenu,
                 onTapIjin: _openIjinMenu,
                 onTapGuruWali: _openGuruWaliMenu,

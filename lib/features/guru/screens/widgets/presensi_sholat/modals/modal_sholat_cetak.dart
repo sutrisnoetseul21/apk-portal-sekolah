@@ -96,12 +96,13 @@ class _ModalSholatCetakState extends State<ModalSholatCetak> {
       '${AppConfig.baseUrl}/guru/sholat-dhuhur/export',
     ).replace(queryParameters: params);
 
-    await PdfPrintUtil.printOrSavePdf(
+    await PdfPrintUtil.downloadPdf(
       context: context,
       url: uri.toString(),
       title: 'Laporan Sholat Dhuhur ($_cetakJenis)',
       filename: 'Laporan_Sholat_Dhuhur_$_cetakJenis.pdf',
       token: widget.token,
+      identifier: widget.identifier,
     );
     if (mounted) {
       setState(() => _isExporting = false);

@@ -29,6 +29,7 @@ class GuruWaliScreen extends StatefulWidget {
   final String schoolName;
   final String? initialKonsultasiId;
   final int initialTabIndex;
+  final bool openKlasikalOnStart;
 
   const GuruWaliScreen({
     super.key,
@@ -38,6 +39,7 @@ class GuruWaliScreen extends StatefulWidget {
     this.schoolName = '',
     this.initialKonsultasiId,
     this.initialTabIndex = 0,
+    this.openKlasikalOnStart = false,
   });
 
   @override
@@ -48,6 +50,7 @@ class _GuruWaliScreenState extends State<GuruWaliScreen> {
   late final GuruWaliService _service;
 
   bool _isLoading = true;
+  bool _hasOpenedInitialKlasikal = false;
   String? _errorMessage;
 
   // Active Tab: 0 = Siswa Asuh (Grid), 1 = Riwayat Jurnal, 2 = Ruang Aman Cerita
@@ -116,6 +119,14 @@ class _GuruWaliScreenState extends State<GuruWaliScreen> {
           _loadJurnals();
         } else if (_activeTabIndex == 2) {
           _loadKonsultasi();
+        }
+
+        // Jika dibuka lewat pop-up pilihan "Tambah Jurnal Klasikal", buka modal otomatis sekali
+        if (widget.openKlasikalOnStart && !_hasOpenedInitialKlasikal) {
+          _hasOpenedInitialKlasikal = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _onTambahKlasikal();
+          });
         }
       }
     } catch (e) {

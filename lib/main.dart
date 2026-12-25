@@ -21,27 +21,33 @@ void main() async {
     debugPrint("FcmService initialization skipped or failed: $e");
   }
 
-  // Konfigurasi Navigasi Sistem Android: Memastikan tombol navigasi bawah
-  // (Back, Home, Recent Apps) dan Status Bar atas selalu tampil (Non-Fullscreen).
-  SystemChrome.setEnabledSystemUIMode(
-    SystemUiMode.manual,
-    overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom],
-  );
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: Colors.white,
-      systemNavigationBarIconBrightness: Brightness.dark,
-      systemNavigationBarDividerColor: Colors.transparent,
-    ),
-  );
+  // Konfigurasi Navigasi Sistem Android: Edge-to-Edge modern agar kompatibel
+  // dengan Android 10–16 (termasuk navigasi 3 tombol, auto-hide, dan gesture bar).
+  // Inset bawah ditangani terpusat via SafeArea pada MaterialApp.builder sehingga
+  // seluruh halaman, tombol bawah, SnackBar, dan BottomSheet otomatis naik di atas
+  // bilah navigasi saat muncul.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(SmartSchoolApp.defaultOverlayStyle);
 
   runApp(const SmartSchoolApp());
 }
 
 class SmartSchoolApp extends StatelessWidget {
-  const SmartSchoolApp({super.key});
+  static const SystemUiOverlayStyle defaultOverlayStyle = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.dark,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarContrastEnforced: false,
+  );
+
+  final SystemUiOverlayStyle overlayStyle;
+
+  const SmartSchoolApp({
+    super.key,
+    this.overlayStyle = defaultOverlayStyle,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +70,19 @@ class SmartSchoolApp extends StatelessWidget {
           centerTitle: true,
         ),
       ),
+      builder: (context, child) {
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlayStyle,
+          child: ColoredBox(
+            color: Colors.white,
+            child: SafeArea(
+              top: false,
+              bottom: true,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
+        );
+      },
       home: const SplashScreen(),
     );
   }

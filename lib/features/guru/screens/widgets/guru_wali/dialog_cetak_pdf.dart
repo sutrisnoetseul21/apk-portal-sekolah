@@ -29,12 +29,13 @@ class _DialogCetakPdfState extends State<DialogCetakPdf> {
     );
 
     try {
-      await PdfPrintUtil.printOrSavePdf(
+      await PdfPrintUtil.downloadPdf(
         context: context,
         url: url,
         title: 'Laporan Guru Wali ($_periode)',
         filename: 'Laporan_Guru_Wali_${_type}_$_periode.pdf',
         token: widget.service.token,
+        identifier: widget.service.identifier,
       );
       if (mounted) {
         Navigator.pop(context);

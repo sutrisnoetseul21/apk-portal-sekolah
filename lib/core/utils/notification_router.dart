@@ -1,7 +1,9 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import '../storage/session_storage.dart';
+import '../../features/guru/screens/data_siswa_screen.dart';
 import '../../features/guru/screens/ijin_kehadiran_screen.dart';
+import '../../features/guru/screens/spikap_detail_screen.dart';
 import '../../features/guru/screens/spikap_screen.dart';
 import '../../features/guru/screens/guru_wali_screen.dart';
 import '../../features/guru/screens/jurnal_mengajar_screen.dart';
@@ -9,6 +11,7 @@ import '../../features/siswa/screens/presensi_siswa_screen.dart';
 import '../../features/siswa/screens/ijin_kehadiran_siswa_screen.dart';
 import '../../features/siswa/screens/spikap_siswa_screen.dart';
 import '../../features/siswa/screens/guru_wali_siswa_screen.dart';
+import '../../features/siswa/screens/profil_siswa_screen.dart';
 import '../../features/notification/screens/notification_inbox_screen.dart';
 
 /// Router Penanganan Deep Link dari Tap Notifikasi Push FCM & Inbox
@@ -56,8 +59,10 @@ class NotificationRouter {
         if (isGuru) {
           targetScreen = IjinKehadiranScreen(
             token: session.token,
+            identifier: session.identifier,
             teacherName: session.name,
             schoolName: session.schoolName,
+            initialTab: 'pending',
           );
         } else {
           targetScreen = IjinKehadiranSiswaScreen(
@@ -82,11 +87,24 @@ class NotificationRouter {
       case 'spikap_laporan':
       case 'spikap_status_update':
         if (isGuru) {
-          targetScreen = SpikapScreen(
-            token: session.token,
-            teacherName: session.name,
-            schoolName: session.schoolName,
-          );
+          final parsedId = id != null ? int.tryParse(id) : null;
+          if (parsedId != null && parsedId > 0) {
+            targetScreen = SpikapDetailScreen(
+              laporanId: parsedId,
+              ticketNumber: 'SPIKAP-#$parsedId',
+              token: session.token,
+              identifier: session.identifier,
+              teacherName: session.name,
+              schoolName: session.schoolName,
+            );
+          } else {
+            targetScreen = SpikapScreen(
+              token: session.token,
+              identifier: session.identifier,
+              teacherName: session.name,
+              schoolName: session.schoolName,
+            );
+          }
         } else {
           targetScreen = SpikapSiswaScreen(
             token: session.token,
@@ -102,10 +120,11 @@ class NotificationRouter {
         if (isGuru) {
           targetScreen = GuruWaliScreen(
             token: session.token,
+            identifier: session.identifier,
             teacherName: session.name,
             schoolName: session.schoolName,
             initialKonsultasiId: id,
-            initialTabIndex: 1, // Tab Konsultasi
+            initialTabIndex: 2, // Tab Ruang Aman Cerita / Konsultasi
           );
         } else {
           targetScreen = GuruWaliSiswaScreen(
@@ -121,6 +140,7 @@ class NotificationRouter {
         if (isGuru) {
           targetScreen = JurnalMengajarScreen(
             token: session.token,
+            identifier: session.identifier,
             teacherName: session.name,
             schoolName: session.schoolName,
           );
@@ -130,6 +150,29 @@ class NotificationRouter {
             identifier: session.identifier,
             token: session.token,
           );
+        }
+        break;
+
+      case 'profile_change_result':
+        targetScreen = ProfilSiswaScreen(
+          token: session.token,
+          studentName: session.name,
+          identifier: session.identifier,
+          schoolName: session.schoolName,
+        );
+        break;
+
+      case 'profile_change_request':
+        if (isGuru) {
+          targetScreen = DataSiswaScreen(
+            token: session.token,
+            identifier: session.identifier,
+            teacherName: session.name,
+            schoolName: session.schoolName,
+            openProfileChangeReview: true,
+          );
+        } else {
+          targetScreen = const NotificationInboxScreen();
         }
         break;
 

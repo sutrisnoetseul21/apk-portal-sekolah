@@ -333,7 +333,7 @@ class _PresensiKelasScreenState extends State<PresensiKelasScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Presensi Kelas',
+              'Presensi Kehadiran',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             Text(

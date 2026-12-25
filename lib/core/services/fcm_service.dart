@@ -8,6 +8,7 @@ import '../config/app_config.dart';
 import '../constants/api_endpoints.dart';
 import '../storage/session_storage.dart';
 import '../utils/notification_router.dart';
+import 'file_download_service.dart';
 
 /// Top-level background message handler wajib bertipe @pragma('vm:entry-point')
 @pragma('vm:entry-point')
@@ -68,6 +69,12 @@ class FcmService {
   static const String _channelDescription =
       'Saluran notifikasi penting untuk presensi, izin siswa, dan informasi sekolah.';
 
+  static const String downloadChannelId = 'download_complete_channel';
+  static const String downloadChannelName = 'Unduhan Berkas';
+  static const String downloadChannelDescription =
+      'Notifikasi saat unduhan gambar atau dokumen PDF selesai dan siap dibuka.';
+
+  bool _localNotificationsReady = false;
   String? _currentFcmToken;
   bool _isInitialized = false;
 
@@ -110,46 +117,7 @@ class FcmService {
     }
 
     // 2. Setup Android Notification Channel & Local Notifications
-    try {
-      const androidChannel = AndroidNotificationChannel(
-        _channelId,
-        _channelName,
-        description: _channelDescription,
-        importance: Importance.high,
-        playSound: true,
-        enableVibration: true,
-      );
-
-      final androidPlugin = _localNotifications
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-
-      if (androidPlugin != null) {
-        await androidPlugin.createNotificationChannel(androidChannel);
-      }
-
-      const initSettingsAndroid = AndroidInitializationSettings('@mipmap/ic_launcher');
-      const initSettings = InitializationSettings(android: initSettingsAndroid);
-
-      await _localNotifications.initialize(
-        initSettings,
-        onDidReceiveNotificationResponse: (response) {
-          if (response.payload != null && response.payload!.isNotEmpty) {
-            try {
-              final data = jsonDecode(response.payload!) as Map<String, dynamic>;
-              NotificationRouter.handlePayload(data);
-            } catch (e) {
-              if (kDebugMode) {
-                debugPrint("FcmService: Gagal parse payload local notification: $e");
-              }
-            }
-          }
-        },
-      );
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint("FcmService: Error local notifications init: $e");
-      }
-    }
+    await _ensureLocalNotificationsReady();
 
     // 3. Foreground Message Presentation: Tampilkan Heads-Up Notification Lokal
     try {
@@ -327,5 +295,106 @@ class FcmService {
         debugPrint("FcmService: Gagal mencabut token saat logout: $e");
       }
     }
+  }
+
+  /// Pastikan plugin local notification dan channel (termasuk channel unduhan) sudah siap.
+  Future<void> _ensureLocalNotificationsReady() async {
+    if (_localNotificationsReady) return;
+    try {
+      const androidChannel = AndroidNotificationChannel(
+        _channelId,
+        _channelName,
+        description: _channelDescription,
+        importance: Importance.high,
+        playSound: true,
+        enableVibration: true,
+      );
+
+      const downloadChannel = AndroidNotificationChannel(
+        downloadChannelId,
+        downloadChannelName,
+        description: downloadChannelDescription,
+        importance: Importance.high,
+        playSound: true,
+        enableVibration: false,
+      );
+
+      final androidPlugin = _localNotifications
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+
+      if (androidPlugin != null) {
+        await androidPlugin.createNotificationChannel(androidChannel);
+        await androidPlugin.createNotificationChannel(downloadChannel);
+      }
+
+      const initSettingsAndroid = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const initSettings = InitializationSettings(android: initSettingsAndroid);
+
+      await _localNotifications.initialize(
+        initSettings,
+        onDidReceiveNotificationResponse: (response) {
+          if (response.payload != null && response.payload!.isNotEmpty) {
+            try {
+              final data = jsonDecode(response.payload!) as Map<String, dynamic>;
+              if (data['type'] == 'open_downloaded_file') {
+                final uri = data['uri']?.toString() ?? '';
+                final mimeType = data['mime_type']?.toString() ?? '*/*';
+                if (uri.isNotEmpty) {
+                  FileDownloadService.openFileUri(uri: uri, mimeType: mimeType);
+                }
+                return;
+              }
+              NotificationRouter.handlePayload(data);
+            } catch (e) {
+              if (kDebugMode) {
+                debugPrint("FcmService: Gagal parse payload local notification: $e");
+              }
+            }
+          }
+        },
+      );
+      _localNotificationsReady = true;
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint("FcmService: Error local notifications init: $e");
+      }
+    }
+  }
+
+  /// Menampilkan notifikasi Android saat unduhan gambar/PDF selesai dan dapat langsung di-tap untuk membuka berkas.
+  Future<void> showDownloadNotification({
+    required String title,
+    required String fileName,
+    required String uri,
+    required String mimeType,
+  }) async {
+    await _ensureLocalNotificationsReady();
+
+    final notificationId = DateTime.now().millisecondsSinceEpoch & 0x7FFFFFFF;
+    final payload = jsonEncode({
+      'type': 'open_downloaded_file',
+      'uri': uri,
+      'mime_type': mimeType,
+      'file_name': fileName,
+    });
+
+    await _localNotifications.show(
+      notificationId,
+      title,
+      '$fileName • Ketuk untuk membuka berkas',
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          downloadChannelId,
+          downloadChannelName,
+          channelDescription: downloadChannelDescription,
+          importance: Importance.high,
+          priority: Priority.high,
+          playSound: true,
+          autoCancel: true,
+          icon: '@mipmap/ic_launcher',
+        ),
+      ),
+      payload: payload,
+    );
   }
 }

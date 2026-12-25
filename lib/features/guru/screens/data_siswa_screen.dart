@@ -10,6 +10,7 @@ import 'widgets/data_siswa/sections/data_siswa_rombel_selector.dart';
 import 'widgets/data_siswa/sections/data_siswa_search_filter_bar.dart';
 import 'widgets/data_siswa/sections/data_siswa_stats_card.dart';
 import 'widgets/data_siswa/modals/modal_batch_print_dialog.dart';
+import 'widgets/data_siswa/modals/modal_review_profile_changes.dart';
 
 /// Layar Utama Menu 6: Data Siswa (/portal-guru/data-siswa)
 class DataSiswaScreen extends StatefulWidget {
@@ -17,6 +18,7 @@ class DataSiswaScreen extends StatefulWidget {
   final String? token;
   final String? identifier;
   final String schoolName;
+  final bool openProfileChangeReview;
 
   const DataSiswaScreen({
     super.key,
@@ -24,6 +26,7 @@ class DataSiswaScreen extends StatefulWidget {
     this.token,
     this.identifier,
     required this.schoolName,
+    this.openProfileChangeReview = false,
   });
 
   @override
@@ -50,6 +53,7 @@ class _DataSiswaScreenState extends State<DataSiswaScreen> {
 
   // Filter chips: 'all', 'with_barcode', 'without_barcode', 'missing_nohp'
   String _selectedFilterChip = 'all';
+  int _pendingProfileChangeCount = 0;
 
   @override
   void initState() {
@@ -59,6 +63,32 @@ class _DataSiswaScreenState extends State<DataSiswaScreen> {
       identifier: widget.identifier,
     );
     _loadOptions();
+    _loadPendingProfileChangeCount();
+    if (widget.openProfileChangeReview) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openProfileChangeReviewSheet();
+      });
+    }
+  }
+
+  Future<void> _loadPendingProfileChangeCount() async {
+    try {
+      final res = await _service.getProfileChangeRequests(status: 'pending');
+      if (mounted) {
+        setState(() => _pendingProfileChangeCount = res.pendingCount);
+      }
+    } catch (_) {}
+  }
+
+  void _openProfileChangeReviewSheet() {
+    ModalReviewProfileChanges.show(
+      context,
+      service: _service,
+      onReviewed: () {
+        _loadPendingProfileChangeCount();
+        _fetchStudents();
+      },
+    );
   }
 
   @override
@@ -192,10 +222,11 @@ class _DataSiswaScreenState extends State<DataSiswaScreen> {
   }
 
   Future<void> _printOrSavePdf(String url, String title) async {
-    await PdfPrintUtil.printOrSavePdf(
+    await PdfPrintUtil.downloadPdf(
       context: context,
       url: url,
       title: title,
+      token: _service.token,
       identifier: _service.identifier,
     );
   }
@@ -336,13 +367,47 @@ class _DataSiswaScreenState extends State<DataSiswaScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              IconButton(
+                onPressed: _openProfileChangeReviewSheet,
+                icon: const Icon(Icons.manage_accounts_rounded),
+                tooltip: 'Review Ajuan Perubahan Profil',
+              ),
+              if (_pendingProfileChangeCount > 0)
+                Positioned(
+                  right: 6,
+                  top: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF14B8A6),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white, width: 1.2),
+                    ),
+                    child: Text(
+                      '$_pendingProfileChangeCount',
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
           IconButton(
             onPressed: _showBatchPrintDialog,
             icon: const Icon(Icons.picture_as_pdf_outlined),
-            tooltip: 'Cetak Massal Rombel',
+            tooltip: 'Unduh PDF Massal Rombel',
           ),
           IconButton(
-            onPressed: _fetchStudents,
+            onPressed: () {
+              _fetchStudents();
+              _loadPendingProfileChangeCount();
+            },
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Segarkan Data',
           ),
@@ -355,9 +420,56 @@ class _DataSiswaScreenState extends State<DataSiswaScreen> {
           : RefreshIndicator(
               onRefresh: () async {
                 await _fetchStudents();
+                await _loadPendingProfileChangeCount();
               },
               child: Column(
                 children: [
+                  if (_pendingProfileChangeCount > 0)
+                    InkWell(
+                      onTap: _openProfileChangeReviewSheet,
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        color: const Color(0xFFCCFBF1),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.manage_accounts_rounded,
+                              color: Color(0xFF0F766E),
+                              size: 20,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '$_pendingProfileChangeCount ajuan perubahan Alamat / No. HP siswa menunggu persetujuan',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF115E59),
+                                ),
+                              ),
+                            ),
+                            const Text(
+                              'Tinjau',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF0D9488),
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: Color(0xFF0D9488),
+                              size: 18,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   // 1. Selector Tahun Ajaran & Kelas
                   DataSiswaRombelSelector(
                     options: _options,
@@ -433,9 +545,9 @@ class _DataSiswaScreenState extends State<DataSiswaScreen> {
             Expanded(
               child: ElevatedButton.icon(
                 onPressed: _showBatchPrintDialog,
-                icon: const Icon(Icons.print_rounded, size: 18),
+                icon: const Icon(Icons.download_rounded, size: 18),
                 label: Text(
-                  'Cetak Rombel PDF',
+                  'Unduh Rombel PDF',
                   style: GoogleFonts.plusJakartaSans(
                     fontWeight: FontWeight.w600,
                     fontSize: 13,

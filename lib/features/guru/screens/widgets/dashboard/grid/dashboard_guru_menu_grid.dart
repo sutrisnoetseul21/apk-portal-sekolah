@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
 import '../cards/portal_menu_box_card.dart';
 
-/// Grid responsif 9 menu portal guru (1 kolom di HP, 3 kolom di Tablet)
+/// Grid responsif menu portal guru sesuai hak akses (1 kolom di HP, 3 kolom di Tablet)
 class DashboardGuruMenuGrid extends StatelessWidget {
   final int kelasAmpuCount;
   final bool enableSholatDhuhur;
+  final bool enableSholatDhuha;
+  final bool enableEkstrakurikuler;
+  final bool canAccessAkademik;
+  final bool canAccessIjin;
+  final bool canAccessGuruWali;
+  final bool canAccessEkskul;
+  final int ekskulBinaanCount;
   final int jurnalHariIniCount;
   final int totalJurnalCount;
   final int pendingLeaveCount;
   final int approvedLeaveCount;
   final int rejectedLeaveCount;
+  final int pendingProfileChangeCount;
   final int pendingKonsultasiCount;
   final int activeBooksCount;
   final int spikapCount;
@@ -18,6 +26,7 @@ class DashboardGuruMenuGrid extends StatelessWidget {
 
   final VoidCallback onTapPresensi;
   final VoidCallback onTapSholat;
+  final VoidCallback onTapEkskul;
   final VoidCallback onTapJurnal;
   final VoidCallback onTapIjin;
   final VoidCallback onTapGuruWali;
@@ -30,11 +39,19 @@ class DashboardGuruMenuGrid extends StatelessWidget {
     super.key,
     required this.kelasAmpuCount,
     required this.enableSholatDhuhur,
+    required this.enableSholatDhuha,
+    required this.enableEkstrakurikuler,
+    required this.canAccessAkademik,
+    required this.canAccessIjin,
+    required this.canAccessGuruWali,
+    required this.canAccessEkskul,
+    required this.ekskulBinaanCount,
     required this.jurnalHariIniCount,
     required this.totalJurnalCount,
     required this.pendingLeaveCount,
     required this.approvedLeaveCount,
     required this.rejectedLeaveCount,
+    required this.pendingProfileChangeCount,
     required this.pendingKonsultasiCount,
     required this.activeBooksCount,
     required this.spikapCount,
@@ -42,6 +59,7 @@ class DashboardGuruMenuGrid extends StatelessWidget {
     required this.canAccessSpikap,
     required this.onTapPresensi,
     required this.onTapSholat,
+    required this.onTapEkskul,
     required this.onTapJurnal,
     required this.onTapIjin,
     required this.onTapGuruWali,
@@ -53,39 +71,41 @@ class DashboardGuruMenuGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cards = <Widget>[
-      // MENU 1: Presensi
-      PortalMenuBoxCard(
-        number: 1,
-        title: 'Presensi',
-        description:
-            'Pantau absensi harian siswa, matriks bulanan, input manual, kirim WA ortu, dan cetak laporan presensi kelas.',
-        badgeText: '$kelasAmpuCount Kelas',
-        icon: Icons.verified_user_outlined,
-        accentColor: const Color(0xFF059669),
-        primaryActionLabel: 'Buka Presensi Kelas',
-        isReady: true,
-        onTap: onTapPresensi,
-      ),
+    int nextNumber = 1;
+    final bool canOpenSholat =
+        canAccessAkademik && (enableSholatDhuhur || enableSholatDhuha);
+    final String sholatTitle = enableSholatDhuhur && enableSholatDhuha
+        ? 'Presensi Sholat'
+        : (enableSholatDhuha
+            ? 'Presensi Sholat Dhuha'
+            : 'Presensi Sholat Dhuhur');
+    final String sholatBadge = enableSholatDhuhur && enableSholatDhuha
+        ? 'Dhuhur & Dhuha'
+        : (enableSholatDhuha ? 'Ibadah Dhuha' : 'Ibadah Berjamaah');
 
-      // MENU 2: Presensi Sholat Dhuhur
-      if (enableSholatDhuhur)
+    final cards = <Widget>[
+      // 1. Persetujuan Ijin (khusus Wali Kelas murni / Guru BK kelas pantau / Admin)
+      if (canAccessIjin)
         PortalMenuBoxCard(
-          number: 2,
-          title: 'Presensi Sholat Dhuhur',
+          number: nextNumber++,
+          title: 'Persetujuan Ijin',
           description:
-              'Pencatatan kehadiran sholat dhuhur berjamaah, sinkron izin/alpa presensi pagi, serta rekapitulasi kepatuhan ibadah.',
-          badgeText: 'Ibadah Berjamaah',
-          icon: Icons.mosque_outlined,
-          accentColor: const Color(0xFF0D9488),
-          primaryActionLabel: 'Buka Presensi Sholat',
+              'Tinjau dan proses permohonan izin sakit atau keperluan siswa (Diterima: $approvedLeaveCount • Ditolak: $rejectedLeaveCount • Menunggu: $pendingLeaveCount).',
+          badgeText: pendingLeaveCount > 0
+              ? '$pendingLeaveCount Menunggu'
+              : 'Bersih',
+          icon: Icons.assignment_turned_in_outlined,
+          accentColor: const Color(0xFFE11D48),
+          primaryActionLabel: pendingLeaveCount > 0
+              ? 'Tinjau Permohonan'
+              : 'Buka Persetujuan',
           isReady: true,
-          onTap: onTapSholat,
+          onTap: onTapIjin,
         ),
 
-      // MENU 3: Jurnal Mengajar
+      // 2. Jurnal Mengajar (semua guru)
       PortalMenuBoxCard(
-        number: 3,
+        number: nextNumber++,
         title: 'Jurnal Mengajar',
         description:
             'Dokumentasi materi pembelajaran harian, pencatatan kehadiran siswa per jam pelajaran, dan unduh rekap PDF.',
@@ -99,77 +119,111 @@ class DashboardGuruMenuGrid extends StatelessWidget {
         onTap: onTapJurnal,
       ),
 
-      // MENU 4: Persetujuan Ijin
-      PortalMenuBoxCard(
-        number: 4,
-        title: 'Persetujuan Ijin',
-        description:
-            'Tinjau dan proses permohonan ijin atau sakit siswa (Diterima: $approvedLeaveCount • Ditolak: $rejectedLeaveCount • Menunggu: $pendingLeaveCount).',
-        badgeText: pendingLeaveCount > 0
-            ? '$pendingLeaveCount Pending'
-            : 'Bersih',
-        icon: Icons.assignment_turned_in_outlined,
-        accentColor: const Color(0xFFE11D48),
-        primaryActionLabel: 'Buka Persetujuan',
-        isReady: true,
-        onTap: onTapIjin,
-      ),
+      // 3. Presensi Kehadiran (khusus Wali Kelas / Guru BK kelas pantau / Admin)
+      if (canAccessAkademik)
+        PortalMenuBoxCard(
+          number: nextNumber++,
+          title: 'Presensi Kehadiran',
+          description:
+              'Pantau absensi harian siswa, matriks bulanan, input manual, kirim WA ortu, dan unduh laporan presensi kelas.',
+          badgeText: '$kelasAmpuCount Kelas',
+          icon: Icons.verified_user_outlined,
+          accentColor: const Color(0xFF059669),
+          primaryActionLabel: 'Buka Presensi Kehadiran',
+          isReady: true,
+          onTap: onTapPresensi,
+        ),
 
-      // MENU 5: Guru Wali (SI-WALI)
-      PortalMenuBoxCard(
-        number: 5,
-        title: 'Guru Wali (SI-WALI)',
-        description:
-            'Kelola kelompok dampingan Permen 11/2025, tulis jurnal bimbingan, ruang aman bercerita, dan pantau rekam jejak murid.',
-        badgeText: pendingKonsultasiCount > 0
-            ? '$pendingKonsultasiCount Menunggu Cerita'
-            : 'Permen 11/2025',
-        icon: Icons.favorite_border_rounded,
-        accentColor: const Color(0xFF2563EB),
-        primaryActionLabel: 'Buka SI-WALI',
-        isReady: true,
-        onTap: onTapGuruWali,
-      ),
+      // 4. Presensi Sholat (Dhuhur & Dhuha dinamis sesuai pengaturan sekolah)
+      if (canOpenSholat)
+        PortalMenuBoxCard(
+          number: nextNumber++,
+          title: sholatTitle,
+          description: enableSholatDhuhur && enableSholatDhuha
+              ? 'Pencatatan kehadiran sholat Dhuhur & Dhuha, sinkron presensi pagi, serta unduh rekap ibadah.'
+              : 'Pencatatan kehadiran sholat berjamaah, sinkron izin/alpa presensi pagi, serta rekapitulasi kepatuhan ibadah.',
+          badgeText: sholatBadge,
+          icon: Icons.mosque_outlined,
+          accentColor: const Color(0xFF0D9488),
+          primaryActionLabel: 'Buka Presensi Sholat',
+          isReady: true,
+          onTap: onTapSholat,
+        ),
 
-      // MENU 6: Data Siswa
-      PortalMenuBoxCard(
-        number: 6,
-        title: 'Data Siswa',
-        description:
-            'Kelola data siswa binaan Anda, lihat informasi kontak orang tua, dan pratinjau kartu pelajar QR/Barcode.',
-        badgeText: 'QR & Barcode',
-        icon: Icons.badge_outlined,
-        accentColor: const Color(0xFF7C3AED),
-        primaryActionLabel: 'Buka Data Siswa',
-        isReady: true,
-        onTap: onTapDataSiswa,
-      ),
+      // 5. Guru Wali / SI-WALI (khusus guru dengan kelompok dampingan aktif)
+      if (canAccessGuruWali)
+        PortalMenuBoxCard(
+          number: nextNumber++,
+          title: 'Guru Wali (SI-WALI)',
+          description:
+              'Kelola kelompok dampingan Permen 11/2025, tulis jurnal klasikal/individu, ruang aman bercerita, dan pantau murid.',
+          badgeText: pendingKonsultasiCount > 0
+              ? '$pendingKonsultasiCount Menunggu Cerita'
+              : 'Permen 11/2025',
+          icon: Icons.favorite_border_rounded,
+          accentColor: const Color(0xFF2563EB),
+          primaryActionLabel: 'Buka SI-WALI',
+          isReady: true,
+          onTap: onTapGuruWali,
+        ),
 
-      // MENU 7: SPIKAP
-      PortalMenuBoxCard(
-        number: 7,
-        title: 'SPIKAP (Anti-Perundungan)',
-        description:
-            'Layanan penanganan perundungan siswa, pantau aduan masuk, dan investigasi tindak lanjut.',
-        badgeText: !canAccessSpikap
-            ? 'Akses Khusus (BK/Wali/KS)'
-            : (spikapDaruratCount > 0
-                ? '$spikapDaruratCount Darurat 🚨'
-                : '$spikapCount Laporan'),
-        icon: Icons.shield_outlined,
-        accentColor: !canAccessSpikap
-            ? const Color(0xFF64748B)
-            : const Color(0xFFDC2626),
-        primaryActionLabel: !canAccessSpikap
-            ? 'Lihat Ketentuan Akses'
-            : 'Buka SPIKAP',
-        isReady: true,
-        onTap: onTapSpikap,
-      ),
+      // 6. SPIKAP (khusus Admin / KS / BK / Wali Kelas murni / Waka Kesiswaan)
+      if (canAccessSpikap)
+        PortalMenuBoxCard(
+          number: nextNumber++,
+          title: 'SPIKAP (Anti-Perundungan)',
+          description:
+              'Layanan penanganan perundungan siswa, pantau aduan masuk, dan investigasi tindak lanjut.',
+          badgeText: spikapDaruratCount > 0
+              ? '$spikapDaruratCount Darurat 🚨'
+              : '$spikapCount Laporan',
+          icon: Icons.shield_outlined,
+          accentColor: const Color(0xFFDC2626),
+          primaryActionLabel: spikapDaruratCount == 1
+              ? 'Buka Laporan Darurat'
+              : (spikapDaruratCount > 1
+                  ? 'Lihat $spikapDaruratCount Darurat'
+                  : 'Buka SPIKAP'),
+          isReady: true,
+          onTap: onTapSpikap,
+        ),
 
-      // MENU 8: Perpustakaan
+      // 7. Presensi Ekstrakurikuler (khusus Pembina Ekskul / Admin jika fitur aktif)
+      if (enableEkstrakurikuler && canAccessEkskul)
+        PortalMenuBoxCard(
+          number: nextNumber++,
+          title: 'Presensi Ekstrakurikuler',
+          description:
+              'Kelola sesi pertemuan kegiatan ekstrakurikuler binaan, catat jurnal kegiatan, dan input presensi anggota.',
+          badgeText: '$ekskulBinaanCount Ekskul Binaan',
+          icon: Icons.sports_handball_rounded,
+          accentColor: const Color(0xFF9333EA),
+          primaryActionLabel: 'Buka Presensi Ekskul',
+          isReady: true,
+          onTap: onTapEkskul,
+        ),
+
+      // 8. Data Siswa (khusus Wali Kelas / Guru BK kelas pantau / Admin)
+      if (canAccessAkademik)
+        PortalMenuBoxCard(
+          number: nextNumber++,
+          title: 'Data Siswa',
+          description: pendingProfileChangeCount > 0
+              ? 'Kelola data siswa binaan, tinjau $pendingProfileChangeCount ajuan perubahan alamat/No. HP, dan unduh kartu pelajar.'
+              : 'Kelola data siswa binaan Anda, lihat informasi kontak orang tua, dan unduh kartu pelajar QR/Barcode.',
+          badgeText: pendingProfileChangeCount > 0
+              ? '$pendingProfileChangeCount Ajuan Data'
+              : 'QR & Barcode',
+          icon: Icons.badge_outlined,
+          accentColor: const Color(0xFF7C3AED),
+          primaryActionLabel: 'Buka Data Siswa',
+          isReady: true,
+          onTap: onTapDataSiswa,
+        ),
+
+      // 9. Perpustakaan (semua guru)
       PortalMenuBoxCard(
-        number: 8,
+        number: nextNumber++,
         title: 'Perpustakaan',
         description:
             'Cari koleksi katalog perpustakaan sekolah, pantau pinjaman buku aktif, riwayat kunjungan, dan peminjaman siswa kelas binaan.',
@@ -183,9 +237,9 @@ class DashboardGuruMenuGrid extends StatelessWidget {
         onTap: onTapPerpustakaan,
       ),
 
-      // MENU 9: Profil Saya
+      // 10. Profil Saya (semua guru)
       PortalMenuBoxCard(
-        number: 9,
+        number: nextNumber++,
         title: 'Profil Saya',
         description:
             'Lihat informasi NIP, penugasan akademik, perbarui foto, email, tautan microsite, dan ganti kata sandi akun.',

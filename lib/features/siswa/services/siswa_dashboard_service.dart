@@ -5,6 +5,7 @@ import '../models/siswa_dashboard_model.dart';
 import '../models/siswa_akademik_model.dart';
 import '../models/siswa_sholat_model.dart';
 import '../models/siswa_presensi_kbm_model.dart';
+import '../models/siswa_dhuha_ekskul_model.dart';
 
 /// Service untuk menangani komunikasi REST API Dashboard Portal Siswa
 class SiswaDashboardService {
@@ -137,6 +138,60 @@ class SiswaDashboardService {
     } on DioException catch (e) {
       final serverMsg = e.response?.data?['message'];
       throw Exception(serverMsg ?? 'Terjadi kesalahan jaringan saat memuat presensi KBM (${e.type.name}).');
+    }
+  }
+
+  /// Mengambil data kalender presensi sholat dhuha bulanan siswa
+  Future<SiswaDhuhaDashboardResponse> getSholatDhuhaDashboard({
+    String? monthYear,
+    String? identifier,
+  }) async {
+    try {
+      final response = await dio.get(
+        ApiEndpoints.siswaSholatDhuhaDashboard,
+        queryParameters: {
+          if (monthYear != null && monthYear.isNotEmpty) 'month_year': monthYear,
+          if (identifier != null && identifier.isNotEmpty) 'identifier': identifier,
+        },
+      );
+
+      if (response.statusCode == 200 && response.data['success'] == true) {
+        final rawData = response.data['data'];
+        final data = rawData is Map<String, dynamic> ? rawData : <String, dynamic>{};
+        return SiswaDhuhaDashboardResponse.fromJson(data);
+      } else {
+        throw Exception(response.data['message'] ?? 'Gagal memuat data sholat dhuha siswa.');
+      }
+    } on DioException catch (e) {
+      final serverMsg = e.response?.data?['message'];
+      throw Exception(serverMsg ?? 'Terjadi kesalahan jaringan saat memuat sholat dhuha (${e.type.name}).');
+    }
+  }
+
+  /// Mengambil data presensi ekstrakurikuler siswa
+  Future<SiswaEkskulDashboardResponse> getEkstrakurikulerDashboard({
+    String? monthYear,
+    String? identifier,
+  }) async {
+    try {
+      final response = await dio.get(
+        ApiEndpoints.siswaEkstrakurikulerDashboard,
+        queryParameters: {
+          if (monthYear != null && monthYear.isNotEmpty) 'month_year': monthYear,
+          if (identifier != null && identifier.isNotEmpty) 'identifier': identifier,
+        },
+      );
+
+      if (response.statusCode == 200 && response.data['success'] == true) {
+        final rawData = response.data['data'];
+        final data = rawData is Map<String, dynamic> ? rawData : <String, dynamic>{};
+        return SiswaEkskulDashboardResponse.fromJson(data);
+      } else {
+        throw Exception(response.data['message'] ?? 'Gagal memuat data ekstrakurikuler siswa.');
+      }
+    } on DioException catch (e) {
+      final serverMsg = e.response?.data?['message'];
+      throw Exception(serverMsg ?? 'Terjadi kesalahan jaringan saat memuat ekstrakurikuler (${e.type.name}).');
     }
   }
 }

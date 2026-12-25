@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-path
+        name="downloads"
+        path="Download/" />
+    <external-path
+        name="pictures"
+        path="Pictures/" />
+    <external-files-path
+        name="app_downloads"
+        path="Download/" />
+    <cache-path
+        name="shared_cache"
+        path="." />
+</paths>

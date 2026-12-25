@@ -19,6 +19,7 @@ class IjinKehadiranScreen extends StatefulWidget {
   final String? token;
   final String? identifier;
   final String schoolName;
+  final String initialTab;
 
   const IjinKehadiranScreen({
     super.key,
@@ -26,6 +27,7 @@ class IjinKehadiranScreen extends StatefulWidget {
     this.token,
     this.identifier,
     this.schoolName = '',
+    this.initialTab = 'pending',
   });
 
   @override
@@ -59,12 +61,13 @@ class _IjinKehadiranScreenState extends State<IjinKehadiranScreen> {
     'name': '',
     'is_wali_kelas': false,
     'is_bk': false,
-    'role_summary': 'Wali Kelas',
+    'role_summary': 'Guru',
   };
   Map<String, dynamic> _academicYear = {
     'id': null,
     'name': 'Tahun Ajaran Aktif',
   };
+  String? _notice;
 
   // Data List
   List<LeaveRequestItemModel> _requests = [];
@@ -75,6 +78,7 @@ class _IjinKehadiranScreenState extends State<IjinKehadiranScreen> {
   @override
   void initState() {
     super.initState();
+    _activeTab = widget.initialTab;
     _service = IjinKehadiranService.create(
       token: widget.token,
       identifier: widget.identifier,
@@ -127,6 +131,7 @@ class _IjinKehadiranScreenState extends State<IjinKehadiranScreen> {
           _availableMonths = res.availableMonths;
           _userInfo = res.userInfo;
           _academicYear = res.academicYear;
+          _notice = res.notice;
 
           _selectedMonthKey ??= 'all';
           _isLoading = false;
@@ -162,7 +167,7 @@ class _IjinKehadiranScreenState extends State<IjinKehadiranScreen> {
     final approvedCount = (_todayStats['approved'] as num?)?.toInt() ?? 0;
     final rejectedCount = (_todayStats['rejected'] as num?)?.toInt() ?? 0;
 
-    final roleSummary = _userInfo['role_summary']?.toString() ?? 'Wali Kelas';
+    final roleSummary = _userInfo['role_summary']?.toString() ?? 'Guru';
     final academicName =
         _academicYear['name']?.toString() ?? 'Tahun Ajaran Aktif';
     final schoolLabel =
@@ -327,6 +332,49 @@ class _IjinKehadiranScreenState extends State<IjinKehadiranScreen> {
   }
 
   Widget _buildEmptyState() {
+    if (_notice != null && _notice!.isNotEmpty) {
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: const BoxDecoration(
+                color: Color(0xFFEFF6FF),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.info_outline_rounded,
+                size: 38,
+                color: Color(0xFF2563EB),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Akses Terbatas untuk Wali Kelas / BK',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF1E293B),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _notice!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+            ),
+          ],
+        ),
+      );
+    }
+
     final bool isPendingTab = _activeTab == 'pending' &&
         (_selectedClassId == null || _selectedClassId!.isEmpty) &&
         _searchQuery.isEmpty &&

@@ -1,11 +1,10 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:path_provider/path_provider.dart';
 
+import '../../../core/services/file_download_service.dart';
 import '../../../core/utils/pdf_print_util.dart';
 import '../models/siswa_kartu_model.dart';
 import '../services/siswa_kartu_service.dart';
@@ -111,28 +110,16 @@ class _KartuSiswaScreenState extends State<KartuSiswaScreen> {
       }
       final Uint8List imgBytes = byteData.buffer.asUint8List();
 
-      // Dapatkan path folder Download HP (disimpan sebagai JPG/JPEG sesuai permintaan)
+      // Simpan sebagai PNG resmi melalui MediaStore (muncul di Galeri + Notifikasi selesai)
       final filename =
-          'Kartu_Siswa_${info.nisn}_${info.name.replaceAll(RegExp(r'[^\w]'), '_')}.jpg';
-      String targetPath = '';
+          'Kartu_Siswa_${info.nisn}_${info.name.replaceAll(RegExp(r'[^\w]'), '_')}.png';
 
-      Directory? downloadDir;
-      if (Platform.isAndroid) {
-        final publicDownload = Directory('/storage/emulated/0/Download');
-        if (await publicDownload.exists()) {
-          downloadDir = publicDownload;
-        } else {
-          downloadDir = await getExternalStorageDirectory();
-        }
-      } else {
-        downloadDir = await getApplicationDocumentsDirectory();
-      }
-
-      if (downloadDir != null) {
-        final file = File('${downloadDir.path}/$filename');
-        await file.writeAsBytes(imgBytes);
-        targetPath = file.path;
-      }
+      final saved = await FileDownloadService.saveToDownloads(
+        bytes: imgBytes,
+        fileName: filename,
+        mimeType: 'image/png',
+        notificationTitle: 'Gambar Kartu Berhasil Diunduh',
+      );
 
       if (!mounted) return;
 
@@ -147,32 +134,55 @@ class _KartuSiswaScreenState extends State<KartuSiswaScreen> {
                   const Icon(Icons.check_circle_rounded,
                       color: Colors.white, size: 20),
                   const SizedBox(width: 8),
-                  Text(
-                    'Gambar Kartu Berhasil Disimpan!',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
+                  Expanded(
+                    child: Text(
+                      'Gambar Kartu Berhasil Disimpan!',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 4),
               Text(
-                'Tersimpan di: ${targetPath.isNotEmpty ? targetPath : 'Folder Download'}',
+                saved.fileName,
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 11,
                   color: Colors.white.withValues(alpha: 0.9),
                 ),
-                maxLines: 2,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ],
+          ),
+          action: SnackBarAction(
+            label: 'Buka',
+            textColor: Colors.white,
+            onPressed: () {
+              FileDownloadService.openFileUri(
+                uri: saved.uri,
+                mimeType: saved.mimeType,
+              ).catchError((Object err) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Tidak dapat membuka gambar: $err'),
+                      backgroundColor: const Color(0xFFDC2626),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+                return false;
+              });
+            },
           ),
           backgroundColor: const Color(0xFF059669),
           behavior: SnackBarBehavior.floating,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: const Duration(seconds: 4),
+          duration: const Duration(seconds: 6),
           margin: const EdgeInsets.all(16),
         ),
       );
@@ -194,11 +204,12 @@ class _KartuSiswaScreenState extends State<KartuSiswaScreen> {
     }
   }
 
-  Future<void> _openPdf(String urlString, String title) async {
-    await PdfPrintUtil.sharePdf(
+  Future<void> _openPdf(String urlString, String title, {String? filename}) async {
+    await PdfPrintUtil.downloadPdf(
       context: context,
       url: urlString,
       title: title,
+      filename: filename,
       token: widget.token,
       identifier: widget.identifier,
     );

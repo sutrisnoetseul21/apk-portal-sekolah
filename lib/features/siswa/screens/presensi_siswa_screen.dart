@@ -2,30 +2,36 @@ import 'package:flutter/material.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_colors.dart';
 import '../models/siswa_akademik_model.dart';
+import '../models/siswa_dhuha_ekskul_model.dart';
 import '../models/siswa_presensi_kbm_model.dart';
 import '../models/siswa_sholat_model.dart';
 import '../services/siswa_dashboard_service.dart';
-import 'widgets/presensi_siswa/sections/presensi_siswa_month_selector.dart';
-import 'widgets/presensi_siswa/sections/presensi_siswa_stats_card.dart';
-import 'widgets/presensi_siswa/sections/presensi_siswa_calendar_card.dart';
-import 'widgets/presensi_siswa/sections/presensi_siswa_recent_activity.dart';
-import 'widgets/presensi_siswa/sections/sholat_siswa_stats_card.dart';
-import 'widgets/presensi_siswa/sections/sholat_siswa_calendar_card.dart';
-import 'widgets/presensi_siswa/sections/kbm_siswa_subject_list.dart';
 import 'widgets/presensi_siswa/modals/sheet_presensi_siswa_day_detail.dart';
 import 'widgets/presensi_siswa/modals/sheet_sholat_siswa_day_detail.dart';
+import 'widgets/presensi_siswa/sections/dhuha_ekskul_siswa_sections.dart';
+import 'widgets/presensi_siswa/sections/kbm_siswa_subject_list.dart';
+import 'widgets/presensi_siswa/sections/presensi_siswa_calendar_card.dart';
+import 'widgets/presensi_siswa/sections/presensi_siswa_month_selector.dart';
+import 'widgets/presensi_siswa/sections/presensi_siswa_recent_activity.dart';
+import 'widgets/presensi_siswa/sections/presensi_siswa_stats_card.dart';
+import 'widgets/presensi_siswa/sections/sholat_siswa_calendar_card.dart';
+import 'widgets/presensi_siswa/sections/sholat_siswa_stats_card.dart';
 
 enum SiswaPresensiTabType {
   harian,
   sholat,
+  dhuha,
   kbm,
+  ekskul,
 }
 
-/// Layar Menu 1: Presensi & Akademik Siswa
-/// Mendukung 3 Tab Dinamis:
-/// 1. Presensi Harian (Masuk & Pulang)
-/// 2. Sholat Dhuhur Berjamaah (Jika diaktifkan di admin)
-/// 3. Presensi KBM / Mapel (Jika diaktifkan di admin)
+/// Layar Menu 1: Presensi Kehadiran Siswa
+/// Mendukung hingga 5 Tab Dinamis mengikuti pengaturan sekolah:
+/// 1. Presensi Harian (Utama)
+/// 2. Sholat Dhuhur Berjamaah
+/// 3. Sholat Dhuha
+/// 4. Presensi KBM / Mapel
+/// 5. Ekstrakurikuler
 class PresensiSiswaScreen extends StatefulWidget {
   final String identifier;
   final String studentName;
@@ -51,7 +57,7 @@ class PresensiSiswaScreen extends StatefulWidget {
 }
 
 class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late TabController _tabController;
   late SiswaDashboardService _service;
 
@@ -67,23 +73,45 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
   SiswaSholatDashboardResponse? _sholatData;
   String? _selectedSholatMonthYearKey;
 
-  // State Tab 3: Presensi KBM (per Mapel)
+  // State Tab 3: Sholat Dhuha
+  bool _isDhuhaLoading = false;
+  bool _dhuhaFetched = false;
+  String? _dhuhaErrorMessage;
+  SiswaDhuhaDashboardResponse? _dhuhaData;
+  String? _selectedDhuhaMonthYearKey;
+
+  // State Tab 4: Presensi KBM (per Mapel)
   bool _isKbmLoading = true;
   String? _kbmErrorMessage;
   SiswaPresensiKbmResponse? _kbmData;
   String? _selectedKbmMonthYearKey;
 
+  // State Tab 5: Ekstrakurikuler
+  bool _isEkskulLoading = false;
+  bool _ekskulFetched = false;
+  String? _ekskulErrorMessage;
+  SiswaEkskulDashboardResponse? _ekskulData;
+  String _selectedEkskulMonthYearKey = 'all';
+
   // Saklar Fitur dari Admin
   bool _enableSholatDhuhur = true;
+  bool _enableSholatDhuha = false;
   bool _enablePresensiKbm = true;
+  bool _enableEkstrakurikuler = false;
 
   List<SiswaPresensiTabType> get _activeTabs {
     final tabs = <SiswaPresensiTabType>[SiswaPresensiTabType.harian];
     if (_enableSholatDhuhur) {
       tabs.add(SiswaPresensiTabType.sholat);
     }
+    if (_enableSholatDhuha) {
+      tabs.add(SiswaPresensiTabType.dhuha);
+    }
     if (_enablePresensiKbm) {
       tabs.add(SiswaPresensiTabType.kbm);
+    }
+    if (_enableEkstrakurikuler) {
+      tabs.add(SiswaPresensiTabType.ekskul);
     }
     return tabs;
   }
@@ -116,15 +144,34 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
     super.dispose();
   }
 
-  void _updateSettings({bool? enableSholat, bool? enableKbm}) {
+  void _updateSettings({
+    bool? enableSholat,
+    bool? enableDhuha,
+    bool? enableKbm,
+    bool? enableEkskul,
+  }) {
     bool changed = false;
     if (enableSholat != null && enableSholat != _enableSholatDhuhur) {
       _enableSholatDhuhur = enableSholat;
       changed = true;
     }
+    if (enableDhuha != null && enableDhuha != _enableSholatDhuha) {
+      _enableSholatDhuha = enableDhuha;
+      changed = true;
+      if (_enableSholatDhuha && !_dhuhaFetched) {
+        _loadDhuhaData();
+      }
+    }
     if (enableKbm != null && enableKbm != _enablePresensiKbm) {
       _enablePresensiKbm = enableKbm;
       changed = true;
+    }
+    if (enableEkskul != null && enableEkskul != _enableEkstrakurikuler) {
+      _enableEkstrakurikuler = enableEkskul;
+      changed = true;
+      if (_enableEkstrakurikuler && !_ekskulFetched) {
+        _loadEkskulData();
+      }
     }
     if (changed) {
       final activeCount = _activeTabs.length;
@@ -139,6 +186,20 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
         oldController.dispose();
       }
     }
+  }
+
+  /// Helper untuk menghitung kunci bulan sebelumnya/berikutnya berdasarkan daftar availableMonths
+  String? _resolveAdjacentMonthKey(
+    List<SiswaAvailableMonth> months,
+    String? currentKey,
+    int delta,
+  ) {
+    if (months.isEmpty || currentKey == null) return null;
+    final currentIndex = months.indexWhere((m) => m.key == currentKey);
+    if (currentIndex == -1) return null;
+    final targetIndex = currentIndex + delta;
+    if (targetIndex < 0 || targetIndex >= months.length) return null;
+    return months[targetIndex].key;
   }
 
   /// Memuat data presensi harian akademik siswa (Tab 1)
@@ -161,7 +222,9 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
           _isLoading = false;
           _updateSettings(
             enableSholat: response.enableSholatDhuhur,
+            enableDhuha: response.enableSholatDhuha,
             enableKbm: response.enablePresensiKbm,
+            enableEkskul: response.enableEkstrakurikuler,
           );
         });
       }
@@ -208,7 +271,38 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
     }
   }
 
-  /// Memuat data presensi KBM per mapel siswa (Tab 3)
+  /// Memuat data kalender sholat dhuha siswa (Tab 3 Dinamis)
+  Future<void> _loadDhuhaData({String? monthYearKey}) async {
+    _dhuhaFetched = true;
+    setState(() {
+      _isDhuhaLoading = true;
+      _dhuhaErrorMessage = null;
+    });
+
+    try {
+      final response = await _service.getSholatDhuhaDashboard(
+        monthYear: monthYearKey,
+        identifier: widget.identifier,
+      );
+
+      if (mounted) {
+        setState(() {
+          _dhuhaData = response;
+          _selectedDhuhaMonthYearKey = response.selectedPeriod.monthYear;
+          _isDhuhaLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _dhuhaErrorMessage = e.toString().replaceFirst('Exception: ', '');
+          _isDhuhaLoading = false;
+        });
+      }
+    }
+  }
+
+  /// Memuat data presensi KBM per mapel siswa (Tab 4)
   Future<void> _loadKbmData({String? monthYearKey}) async {
     setState(() {
       _isKbmLoading = true;
@@ -241,6 +335,38 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
     }
   }
 
+  /// Memuat data presensi ekstrakurikuler siswa (Tab 5 Dinamis)
+  Future<void> _loadEkskulData({String? monthYearKey}) async {
+    _ekskulFetched = true;
+    final targetKey = monthYearKey ?? _selectedEkskulMonthYearKey;
+    setState(() {
+      _isEkskulLoading = true;
+      _ekskulErrorMessage = null;
+    });
+
+    try {
+      final response = await _service.getEkstrakurikulerDashboard(
+        monthYear: targetKey,
+        identifier: widget.identifier,
+      );
+
+      if (mounted) {
+        setState(() {
+          _ekskulData = response;
+          _selectedEkskulMonthYearKey = response.selectedMonthYear;
+          _isEkskulLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _ekskulErrorMessage = e.toString().replaceFirst('Exception: ', '');
+          _isEkskulLoading = false;
+        });
+      }
+    }
+  }
+
   void _showDayDetail(int day) {
     if (_data == null) return;
     final period = _data!.selectedPeriod;
@@ -266,6 +392,81 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
       day: day,
       period: period,
       att: att,
+    );
+  }
+
+  void _showDhuhaDayDetail(int day) {
+    if (_dhuhaData == null) return;
+    final att = _dhuhaData!.attendanceMatrix[day];
+    if (att == null) return;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFCBD5E1),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Sholat Dhuha • ${att.dayName}, ${att.date}',
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    att.statusLabel,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFFB45309),
+                    ),
+                  ),
+                  if (att.keterangan.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      att.keterangan,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: Color(0xFF475569),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -316,6 +517,10 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
       );
     }
 
+    final months = _data?.availableMonths ?? [];
+    final prevKey = _resolveAdjacentMonthKey(months, _selectedMonthYearKey, -1);
+    final nextKey = _resolveAdjacentMonthKey(months, _selectedMonthYearKey, 1);
+
     return RefreshIndicator(
       onRefresh: () => _loadData(monthYearKey: _selectedMonthYearKey),
       color: AppColors.primary,
@@ -325,38 +530,32 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1. Selector Bulan Akademik
             if (_data != null)
               PresensiSiswaMonthSelector(
                 availableMonths: _data!.availableMonths,
                 selectedMonthYearKey: _selectedMonthYearKey,
                 onMonthChanged: (val) => _loadData(monthYearKey: val),
               ),
-
             const SizedBox(height: 16),
-
-            // 2. Statistik Kehadiran Bulanan
             if (_data != null) PresensiSiswaStatsCard(stats: _data!.stats),
-
             const SizedBox(height: 20),
-
-            // 3. Matriks Kalender 1..31
             if (_data != null)
               PresensiSiswaCalendarCard(
                 period: _data!.selectedPeriod,
                 attendanceMatrix: _data!.attendanceMatrix,
                 holidays: _data!.holidays,
                 onDayTap: _showDayDetail,
+                monthLabel: _data!.selectedPeriod.monthYear,
+                onPreviousMonth:
+                    prevKey != null ? () => _loadData(monthYearKey: prevKey) : null,
+                onNextMonth:
+                    nextKey != null ? () => _loadData(monthYearKey: nextKey) : null,
               ),
-
             const SizedBox(height: 20),
-
-            // 4. Riwayat Aktivitas Terbaru
             if (_data != null && _data!.recentActivity.isNotEmpty)
               PresensiSiswaRecentActivity(
                 activities: _data!.recentActivity,
               ),
-
             const SizedBox(height: 24),
           ],
         ),
@@ -379,6 +578,12 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
       );
     }
 
+    final months = _sholatData?.availableMonths ?? [];
+    final prevKey =
+        _resolveAdjacentMonthKey(months, _selectedSholatMonthYearKey, -1);
+    final nextKey =
+        _resolveAdjacentMonthKey(months, _selectedSholatMonthYearKey, 1);
+
     return RefreshIndicator(
       onRefresh: () =>
           _loadSholatData(monthYearKey: _selectedSholatMonthYearKey),
@@ -389,7 +594,6 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Banner Khusus Siswa Non-Muslim
             if (_sholatData?.isNonMuslim == true) ...[
               Container(
                 padding: const EdgeInsets.all(16),
@@ -418,39 +622,33 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
               ),
               const SizedBox(height: 16),
             ],
-
-            // 1. Selector Bulan Akademik
             if (_sholatData != null)
               PresensiSiswaMonthSelector(
                 availableMonths: _sholatData!.availableMonths,
                 selectedMonthYearKey: _selectedSholatMonthYearKey,
                 onMonthChanged: (val) => _loadSholatData(monthYearKey: val),
               ),
-
             const SizedBox(height: 16),
-
-            // 2. Statistik Sholat Bulanan
             if (_sholatData != null)
               SholatSiswaStatsCard(stats: _sholatData!.stats),
-
             const SizedBox(height: 20),
-
-            // 3. Matriks Kalender Sholat 1..31
             if (_sholatData != null)
               SholatSiswaCalendarCard(
                 period: _sholatData!.selectedPeriod,
                 attendanceMatrix: _sholatData!.attendanceMatrix,
                 onDayTap: _showSholatDayDetail,
+                onPreviousMonth: prevKey != null
+                    ? () => _loadSholatData(monthYearKey: prevKey)
+                    : null,
+                onNextMonth: nextKey != null
+                    ? () => _loadSholatData(monthYearKey: nextKey)
+                    : null,
               ),
-
             const SizedBox(height: 20),
-
-            // 4. Riwayat Sholat Terbaru
             if (_sholatData != null && _sholatData!.recentActivity.isNotEmpty)
               SholatSiswaRecentActivity(
                 activities: _sholatData!.recentActivity,
               ),
-
             const SizedBox(height: 24),
           ],
         ),
@@ -458,9 +656,103 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
     );
   }
 
-  /// Tampilan Tab 3: Presensi KBM (per Mata Pelajaran)
-  /// Langsung menampilkan Pilihan Bulan di bagian atas (di bawah header biru)
-  /// diikuti dengan kotak-kotak mata pelajaran tanpa kartu biru ringkasan
+  /// Tampilan Tab 3 Dinamis: Sholat Dhuha
+  Widget _buildSholatDhuhaTab() {
+    if (_isDhuhaLoading && _dhuhaData == null) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFFD97706)),
+      );
+    }
+
+    if (_dhuhaErrorMessage != null && _dhuhaData == null) {
+      return _buildErrorView(
+        _dhuhaErrorMessage,
+        () => _loadDhuhaData(monthYearKey: _selectedDhuhaMonthYearKey),
+      );
+    }
+
+    final months = _dhuhaData?.availableMonths ?? [];
+    final prevKey =
+        _resolveAdjacentMonthKey(months, _selectedDhuhaMonthYearKey, -1);
+    final nextKey =
+        _resolveAdjacentMonthKey(months, _selectedDhuhaMonthYearKey, 1);
+
+    return RefreshIndicator(
+      onRefresh: () =>
+          _loadDhuhaData(monthYearKey: _selectedDhuhaMonthYearKey),
+      color: const Color(0xFFD97706),
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_dhuhaData?.isNonMuslim == true) ...[
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline_rounded,
+                        color: Color(0xFF2563EB), size: 24),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Siswa tercatat beragama ${_dhuhaData!.religion}. Presensi Sholat Dhuha tidak diwajibkan.',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: Color(0xFF1E40AF),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (_dhuhaData != null && _dhuhaData!.availableMonths.isNotEmpty)
+              PresensiSiswaMonthSelector(
+                availableMonths: _dhuhaData!.availableMonths,
+                selectedMonthYearKey: _selectedDhuhaMonthYearKey,
+                onMonthChanged: (val) => _loadDhuhaData(monthYearKey: val),
+              ),
+            const SizedBox(height: 16),
+            if (_dhuhaData != null)
+              DhuhaSiswaStatsCard(
+                stats: _dhuhaData!.stats,
+                dayLabels: _dhuhaData!.dayLabels,
+              ),
+            const SizedBox(height: 20),
+            if (_dhuhaData != null)
+              DhuhaSiswaCalendarCard(
+                period: _dhuhaData!.selectedPeriod,
+                attendanceMatrix: _dhuhaData!.attendanceMatrix,
+                onDayTap: _showDhuhaDayDetail,
+                onPreviousMonth: prevKey != null
+                    ? () => _loadDhuhaData(monthYearKey: prevKey)
+                    : null,
+                onNextMonth: nextKey != null
+                    ? () => _loadDhuhaData(monthYearKey: nextKey)
+                    : null,
+              ),
+            const SizedBox(height: 20),
+            if (_dhuhaData != null && _dhuhaData!.recentActivity.isNotEmpty)
+              DhuhaSiswaRecentActivity(
+                activities: _dhuhaData!.recentActivity,
+              ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Tampilan Tab 4: Presensi KBM (per Mata Pelajaran)
   Widget _buildPresensiKbmTab() {
     if (_isKbmLoading && _kbmData == null) {
       return const Center(
@@ -486,7 +778,6 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1. Selector Periode / Bulan KBM (di bawah header biru)
             if (_kbmData != null && availableMonths.isNotEmpty)
               PresensiSiswaMonthSelector(
                 availableMonths: availableMonths
@@ -501,13 +792,122 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
                     _kbmData!.selectedPeriod.monthYear,
                 onMonthChanged: (val) => _loadKbmData(monthYearKey: val),
               ),
-
             const SizedBox(height: 16),
-
-            // 2. Daftar Kotak-Kotak Mata Pelajaran (Hadir, Izin/Sakit, Alpa, Tidak Mengikuti)
             if (_kbmData != null)
               KbmSiswaSubjectList(subjects: _kbmData!.subjects),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
 
+  /// Tampilan Tab 5 Dinamis: Ekstrakurikuler
+  Widget _buildEkskulTab() {
+    if (_isEkskulLoading && _ekskulData == null) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFF7C3AED)),
+      );
+    }
+
+    if (_ekskulErrorMessage != null && _ekskulData == null) {
+      return _buildErrorView(
+        _ekskulErrorMessage,
+        () => _loadEkskulData(monthYearKey: _selectedEkskulMonthYearKey),
+      );
+    }
+
+    final monthOptions = <SiswaAvailableMonth>[
+      const SiswaAvailableMonth(
+        key: 'all',
+        month: 0,
+        year: 0,
+        label: 'Semua Bulan',
+      ),
+      ...(_ekskulData?.availableMonths ?? []),
+    ];
+
+    final summary = _ekskulData?.summary;
+
+    return RefreshIndicator(
+      onRefresh: () =>
+          _loadEkskulData(monthYearKey: _selectedEkskulMonthYearKey),
+      color: const Color(0xFF7C3AED),
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PresensiSiswaMonthSelector(
+              availableMonths: monthOptions,
+              selectedMonthYearKey: _selectedEkskulMonthYearKey,
+              onMonthChanged: (val) => _loadEkskulData(monthYearKey: val),
+            ),
+            const SizedBox(height: 16),
+            if (summary != null)
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF6D28D9), Color(0xFF7C3AED)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Kehadiran Ekstrakurikuler',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Colors.white70,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${summary.persentaseKehadiran.toStringAsFixed(1)}%',
+                            style: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                            ),
+                          ),
+                          Text(
+                            '${summary.totalEkskul} Ekskul Aktif • ${summary.totalPertemuan} Pertemuan',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.emoji_events_rounded,
+                        color: Colors.white,
+                        size: 28,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 16),
+            if (_ekskulData != null)
+              EkskulSiswaContentList(ekskuls: _ekskulData!.ekskuls),
             const SizedBox(height: 24),
           ],
         ),
@@ -528,7 +928,7 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Presensi & Akademik',
+              'Presensi Kehadiran',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             Text(
@@ -553,8 +953,14 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
                 case SiswaPresensiTabType.sholat:
                   _loadSholatData(monthYearKey: _selectedSholatMonthYearKey);
                   break;
+                case SiswaPresensiTabType.dhuha:
+                  _loadDhuhaData(monthYearKey: _selectedDhuhaMonthYearKey);
+                  break;
                 case SiswaPresensiTabType.kbm:
                   _loadKbmData(monthYearKey: _selectedKbmMonthYearKey);
+                  break;
+                case SiswaPresensiTabType.ekskul:
+                  _loadEkskulData(monthYearKey: _selectedEkskulMonthYearKey);
                   break;
               }
             },
@@ -571,7 +977,7 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
                 tabAlignment: activeTabs.length > 2 ? TabAlignment.start : null,
                 labelStyle: const TextStyle(
                   fontWeight: FontWeight.bold,
-                  fontSize: 13,
+                  fontSize: 12.5,
                 ),
                 tabs: activeTabs.map((type) {
                   switch (type) {
@@ -585,10 +991,20 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
                         icon: Icon(Icons.mosque_rounded, size: 18),
                         text: 'Sholat Dhuhur',
                       );
+                    case SiswaPresensiTabType.dhuha:
+                      return const Tab(
+                        icon: Icon(Icons.wb_sunny_rounded, size: 18),
+                        text: 'Sholat Dhuha',
+                      );
                     case SiswaPresensiTabType.kbm:
                       return const Tab(
                         icon: Icon(Icons.menu_book_rounded, size: 18),
                         text: 'Presensi Mapel',
+                      );
+                    case SiswaPresensiTabType.ekskul:
+                      return const Tab(
+                        icon: Icon(Icons.emoji_events_rounded, size: 18),
+                        text: 'Ekskul',
                       );
                   }
                 }).toList(),
@@ -604,8 +1020,12 @@ class _PresensiSiswaScreenState extends State<PresensiSiswaScreen>
                     return _buildPresensiHarianTab();
                   case SiswaPresensiTabType.sholat:
                     return _buildSholatDhuhurTab();
+                  case SiswaPresensiTabType.dhuha:
+                    return _buildSholatDhuhaTab();
                   case SiswaPresensiTabType.kbm:
                     return _buildPresensiKbmTab();
+                  case SiswaPresensiTabType.ekskul:
+                    return _buildEkskulTab();
                 }
               }).toList(),
             )

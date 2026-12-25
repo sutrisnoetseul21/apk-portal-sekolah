@@ -4,16 +4,14 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/config/app_config.dart';
-import '../../../core/services/auth_session_service.dart';
 import '../../../core/utils/image_compress_util.dart';
-import '../../auth/screens/login_screen.dart';
+import '../../../core/widgets/logout_confirmation_dialog.dart';
 import '../models/siswa_profil_model.dart';
 import '../services/siswa_profil_service.dart';
 import 'widgets/profil/sections/profil_siswa_hero_header.dart';
 import 'widgets/profil/sections/profil_siswa_error_state.dart';
 import 'widgets/profil/sheets/sheet_ganti_foto_profil_siswa.dart';
 import 'widgets/profil/dialogs/dialog_konfirmasi_hapus_foto_siswa.dart';
-import 'widgets/profil/dialogs/dialog_konfirmasi_logout_siswa.dart';
 import 'widgets/profil/tabs/tab_profil_siswa_biodata.dart';
 import 'widgets/profil/tabs/tab_profil_siswa_keamanan.dart';
 
@@ -150,7 +148,8 @@ class _ProfilSiswaScreenState extends State<ProfilSiswaScreen>
           _isSavingKontak = false;
         });
 
-        final msg = res['message']?.toString() ?? 'Alamat & nomor HP berhasil diperbarui!';
+        final msg = res['message']?.toString() ??
+            'Pengajuan perubahan berhasil dikirim dan menunggu persetujuan Wali Kelas.';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -384,25 +383,10 @@ class _ProfilSiswaScreenState extends State<ProfilSiswaScreen>
   }
 
   Future<void> _confirmLogout() async {
-    final confirmed = await DialogKonfirmasiLogoutSiswa.show(context);
-    if (confirmed != true) return;
-
-    try {
-      await AuthSessionService.logout();
-
-      if (mounted) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-          (route) => false,
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Terjadi kesalahan saat logout: $e')),
-        );
-      }
-    }
+    await LogoutConfirmationDialog.confirmAndLogout(
+      context,
+      portalLabel: 'Portal Siswa',
+    );
   }
 
   @override

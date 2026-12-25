@@ -383,12 +383,13 @@ class _PresensiSholatDhuhurScreenState
       '${AppConfig.baseUrl}/guru/sholat-dhuhur/export',
     ).replace(queryParameters: params);
 
-    await PdfPrintUtil.printOrSavePdf(
+    await PdfPrintUtil.downloadPdf(
       context: context,
       url: uri.toString(),
       title: 'Laporan Sholat Dhuhur ($jenis)',
       filename: 'Laporan_Sholat_Dhuhur_$jenis.pdf',
       token: widget.token,
+      identifier: widget.identifier,
     );
   }
 

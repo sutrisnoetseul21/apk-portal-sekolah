@@ -114,18 +114,52 @@ class SiswaTodaySholat {
   }
 }
 
+/// Model Fitur Aktif Sekolah untuk Portal Siswa
+class SiswaFeatureFlags {
+  final bool enableSholatDhuhur;
+  final bool enableSholatDhuha;
+  final bool enablePresensiKbm;
+  final bool enableEkstrakurikuler;
+  final bool hasGuruWali;
+
+  const SiswaFeatureFlags({
+    this.enableSholatDhuhur = true,
+    this.enableSholatDhuha = false,
+    this.enablePresensiKbm = true,
+    this.enableEkstrakurikuler = true,
+    this.hasGuruWali = true,
+  });
+
+  factory SiswaFeatureFlags.fromJson(
+    Map<String, dynamic> json, {
+    bool? fallbackHasGuruWali,
+  }) {
+    return SiswaFeatureFlags(
+      enableSholatDhuhur: json['enable_sholat_dhuhur'] != false,
+      enableSholatDhuha: json['enable_sholat_dhuha'] == true,
+      enablePresensiKbm: json['enable_presensi_kbm'] != false,
+      enableEkstrakurikuler: json['enable_ekstrakurikuler'] != false,
+      hasGuruWali: json.containsKey('has_guru_wali')
+          ? json['has_guru_wali'] == true
+          : (fallbackHasGuruWali ?? true),
+    );
+  }
+}
+
 /// Model Quick Stats / Badge Counter 7 Menu Siswa
 class SiswaQuickStats {
   final int pendingLeavesCount;
   final int activeCounselingCount;
   final int activeLoansCount;
   final int spikapReportsCount;
+  final bool? hasGuruWali;
 
   const SiswaQuickStats({
     this.pendingLeavesCount = 0,
     this.activeCounselingCount = 0,
     this.activeLoansCount = 0,
     this.spikapReportsCount = 0,
+    this.hasGuruWali,
   });
 
   factory SiswaQuickStats.fromJson(Map<String, dynamic> json) {
@@ -134,6 +168,7 @@ class SiswaQuickStats {
       activeCounselingCount: (json['active_counseling_count'] as num?)?.toInt() ?? 0,
       activeLoansCount: (json['active_loans_count'] as num?)?.toInt() ?? 0,
       spikapReportsCount: (json['spikap_reports_count'] as num?)?.toInt() ?? 0,
+      hasGuruWali: json.containsKey('has_guru_wali') ? json['has_guru_wali'] == true : null,
     );
   }
 }
@@ -146,6 +181,7 @@ class SiswaDashboardSummary {
   final SiswaTodayAttendance todayAttendance;
   final SiswaTodaySholat todaySholat;
   final SiswaQuickStats quickStats;
+  final SiswaFeatureFlags features;
 
   const SiswaDashboardSummary({
     required this.student,
@@ -154,6 +190,7 @@ class SiswaDashboardSummary {
     required this.todayAttendance,
     required this.todaySholat,
     required this.quickStats,
+    this.features = const SiswaFeatureFlags(),
   });
 
   factory SiswaDashboardSummary.fromJson(Map<String, dynamic> json) {
@@ -162,6 +199,7 @@ class SiswaDashboardSummary {
     final attendanceJson = json['today_attendance'] is Map<String, dynamic> ? json['today_attendance'] as Map<String, dynamic> : <String, dynamic>{};
     final sholatJson = json['today_sholat'] is Map<String, dynamic> ? json['today_sholat'] as Map<String, dynamic> : <String, dynamic>{};
     final quickStatsJson = json['quick_stats'] is Map<String, dynamic> ? json['quick_stats'] as Map<String, dynamic> : <String, dynamic>{};
+    final featuresJson = json['features'] is Map<String, dynamic> ? json['features'] as Map<String, dynamic> : <String, dynamic>{};
 
     final rawSchoolName = schoolJson['name']?.toString() ??
         schoolJson['nama_sekolah']?.toString() ??
@@ -173,13 +211,19 @@ class SiswaDashboardSummary {
     final rawSchoolLogoUrl = schoolJson['logo_url']?.toString() ??
         schoolJson['school_logo_url']?.toString();
 
+    final quickStats = SiswaQuickStats.fromJson(quickStatsJson);
+
     return SiswaDashboardSummary(
       student: SiswaProfileInfo.fromJson(studentJson),
       schoolName: effectiveSchoolName,
       schoolLogoUrl: rawSchoolLogoUrl,
       todayAttendance: SiswaTodayAttendance.fromJson(attendanceJson),
       todaySholat: SiswaTodaySholat.fromJson(sholatJson),
-      quickStats: SiswaQuickStats.fromJson(quickStatsJson),
+      quickStats: quickStats,
+      features: SiswaFeatureFlags.fromJson(
+        featuresJson,
+        fallbackHasGuruWali: quickStats.hasGuruWali,
+      ),
     );
   }
 }

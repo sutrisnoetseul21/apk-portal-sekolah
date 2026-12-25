@@ -100,7 +100,9 @@ class LeaveRequestItemModel {
       classId: json['class_id']?.toString(),
       className: json['class_name']?.toString() ?? '-',
       type: json['type']?.toString() ?? 'ijin',
-      typeLabel: json['type_label']?.toString() ?? 'Izin',
+      typeLabel: (json['type']?.toString().toLowerCase() == 'sakit')
+          ? 'Izin Sakit'
+          : 'Izin Keperluan',
       startDate: json['start_date']?.toString(),
       startDateFormatted: json['start_date_formatted']?.toString() ?? '-',
       endDate: json['end_date']?.toString(),
@@ -223,6 +225,7 @@ class LeaveRequestListResponse {
   final List<Map<String, dynamic>> availableMonths;
   final Map<String, dynamic> userInfo;
   final Map<String, dynamic> academicYear;
+  final String? notice;
 
   const LeaveRequestListResponse({
     required this.requests,
@@ -235,15 +238,43 @@ class LeaveRequestListResponse {
     required this.availableMonths,
     required this.userInfo,
     required this.academicYear,
+    this.notice,
   });
 
   factory LeaveRequestListResponse.fromJson(Map<String, dynamic> json) {
-    final pagination = json['pagination'] as Map<String, dynamic>? ?? {};
-    final stats = json['today_stats'] as Map<String, dynamic>? ?? {};
+    final paginationRaw = json['pagination'];
+    final pagination = paginationRaw is Map
+        ? Map<String, dynamic>.from(paginationRaw)
+        : <String, dynamic>{};
+
+    final statsRaw = json['today_stats'];
+    final stats = statsRaw is Map
+        ? Map<String, dynamic>.from(statsRaw)
+        : <String, dynamic>{};
+
+    final userInfoRaw = json['user_info'];
+    final userInfo = userInfoRaw is Map
+        ? Map<String, dynamic>.from(userInfoRaw)
+        : <String, dynamic>{
+            'role_summary': json['role_summary']?.toString() ?? 'Guru',
+            'is_wali_kelas': json['is_wali_kelas'] == true,
+            'is_bk': json['is_bk'] == true,
+          };
+
+    final academicYearRaw = json['academic_year'];
+    final academicYear = academicYearRaw is Map
+        ? Map<String, dynamic>.from(academicYearRaw)
+        : <String, dynamic>{
+            'id': null,
+            'name': academicYearRaw?.toString() ?? 'Tahun Ajaran Aktif',
+          };
+
+    final noticeRaw = json['notice']?.toString();
 
     return LeaveRequestListResponse(
       requests: (json['requests'] as List? ?? [])
-          .map((item) => LeaveRequestItemModel.fromJson(Map<String, dynamic>.from(item as Map)))
+          .whereType<Map>()
+          .map((item) => LeaveRequestItemModel.fromJson(Map<String, dynamic>.from(item)))
           .toList(),
       currentPage: _parseInt(pagination['current_page'], 1),
       lastPage: _parseInt(pagination['last_page'], 1),
@@ -251,13 +282,18 @@ class LeaveRequestListResponse {
       total: _parseInt(pagination['total'], 0),
       todayStats: LeaveRequestStatsModel.fromJson(stats),
       accessibleClasses: List<Map<String, dynamic>>.from(
-        (json['accessible_classes'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)),
+        (json['accessible_classes'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e)),
       ),
       availableMonths: List<Map<String, dynamic>>.from(
-        (json['available_months'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)),
+        (json['available_months'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e)),
       ),
-      userInfo: Map<String, dynamic>.from(json['user_info'] as Map? ?? {}),
-      academicYear: Map<String, dynamic>.from(json['academic_year'] as Map? ?? {}),
+      userInfo: userInfo,
+      academicYear: academicYear,
+      notice: (noticeRaw != null && noticeRaw.isNotEmpty) ? noticeRaw : null,
     );
   }
 }

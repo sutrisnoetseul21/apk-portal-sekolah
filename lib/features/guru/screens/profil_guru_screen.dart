@@ -4,9 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/services/auth_session_service.dart';
 import '../../../core/utils/image_compress_util.dart';
-import '../../auth/screens/login_screen.dart';
+import '../../../core/widgets/logout_confirmation_dialog.dart';
 import '../models/guru_profil_model.dart';
 import '../services/guru_profil_service.dart';
 import 'widgets/profil/sections/profil_hero_avatar_section.dart';
@@ -14,7 +13,6 @@ import 'widgets/profil/sections/profil_tab_selector.dart';
 import 'widgets/profil/sections/profil_error_state.dart';
 import 'widgets/profil/sheets/sheet_ganti_foto_profil.dart';
 import 'widgets/profil/dialogs/dialog_konfirmasi_hapus_foto.dart';
-import 'widgets/profil/dialogs/dialog_konfirmasi_logout.dart';
 import 'widgets/profil/tabs/tab_profil_akademik.dart';
 import 'widgets/profil/tabs/tab_profil_keamanan.dart';
 import 'widgets/profil/tabs/tab_profil_kontak_biodata.dart';
@@ -514,25 +512,10 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
 
   /// Menampilkan dialog konfirmasi dan melakukan logout akun
   Future<void> _handleLogout() async {
-    final confirm = await DialogKonfirmasiLogout.show(context);
-    if (confirm != true) return;
-
-    try {
-      await AuthSessionService.logout();
-
-      if (mounted) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-          (route) => false,
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Terjadi kesalahan saat logout: $e')),
-        );
-      }
-    }
+    await LogoutConfirmationDialog.confirmAndLogout(
+      context,
+      portalLabel: 'Portal Guru',
+    );
   }
 
   @override

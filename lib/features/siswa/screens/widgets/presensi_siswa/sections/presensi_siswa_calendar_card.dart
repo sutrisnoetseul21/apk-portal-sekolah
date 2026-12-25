@@ -8,6 +8,9 @@ class PresensiSiswaCalendarCard extends StatelessWidget {
   final Map<int, SiswaDayAttendance> attendanceMatrix;
   final Map<int, bool> holidays;
   final ValueChanged<int> onDayTap;
+  final VoidCallback? onPreviousMonth;
+  final VoidCallback? onNextMonth;
+  final String? monthLabel;
 
   const PresensiSiswaCalendarCard({
     super.key,
@@ -15,6 +18,9 @@ class PresensiSiswaCalendarCard extends StatelessWidget {
     required this.attendanceMatrix,
     required this.holidays,
     required this.onDayTap,
+    this.onPreviousMonth,
+    this.onNextMonth,
+    this.monthLabel,
   });
 
   Widget _buildLegend(Color color, String label) {
@@ -144,7 +150,19 @@ class PresensiSiswaCalendarCard extends StatelessWidget {
     final int totalCells = offset + daysInMonth;
     final int rowsCount = (totalCells / 7).ceil();
 
-    return Container(
+    final bool hasMonthNav = onPreviousMonth != null || onNextMonth != null;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragEnd: (details) {
+        final velocity = details.primaryVelocity ?? 0;
+        if (velocity < -180 && onNextMonth != null) {
+          onNextMonth!();
+        } else if (velocity > 180 && onPreviousMonth != null) {
+          onPreviousMonth!();
+        }
+      },
+      child: Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -161,21 +179,60 @@ class PresensiSiswaCalendarCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Matriks Kalender Kehadiran',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.textPrimary,
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Matriks Kalender Kehadiran',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    SizedBox(height: 1),
+                    Text(
+                      'Geser kiri/kanan untuk ganti bulan',
+                      style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
+                    ),
+                  ],
                 ),
               ),
-              Text(
-                'Ketuk tanggal untuk rincian',
-                style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-              ),
+              if (hasMonthNav)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildNavArrow(
+                      icon: Icons.chevron_left_rounded,
+                      onTap: onPreviousMonth,
+                    ),
+                    if (monthLabel != null) ...[
+                      const SizedBox(width: 4),
+                      Text(
+                        monthLabel!,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    _buildNavArrow(
+                      icon: Icons.chevron_right_rounded,
+                      onTap: onNextMonth,
+                    ),
+                  ],
+                )
+              else
+                const Text(
+                  'Ketuk tanggal untuk rincian',
+                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                ),
             ],
           ),
           const SizedBox(height: 14),
@@ -257,6 +314,28 @@ class PresensiSiswaCalendarCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+      ),
+    );
+  }
+
+  Widget _buildNavArrow({required IconData icon, VoidCallback? onTap}) {
+    final enabled = onTap != null;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          color: enabled ? const Color(0xFFEFF6FF) : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(
+          icon,
+          size: 18,
+          color: enabled ? AppColors.primary : const Color(0xFFCBD5E1),
+        ),
       ),
     );
   }

@@ -78,7 +78,7 @@ class _ModalPresensiCetakState extends State<ModalPresensiCetak> {
       final uri = Uri.parse('${AppConfig.baseUrl}/guru/presensi/export').replace(
         queryParameters: params,
       );
-      await PdfPrintUtil.printOrSavePdf(
+      await PdfPrintUtil.downloadPdf(
         context: context,
         url: uri.toString(),
         title: 'Laporan Presensi ($_cetakJenis)',

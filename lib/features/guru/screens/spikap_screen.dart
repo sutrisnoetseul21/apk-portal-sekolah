@@ -15,6 +15,7 @@ class SpikapScreen extends StatefulWidget {
   final String? token;
   final String? identifier;
   final String schoolName;
+  final String initialSifat;
 
   const SpikapScreen({
     super.key,
@@ -22,6 +23,7 @@ class SpikapScreen extends StatefulWidget {
     this.token,
     this.identifier,
     required this.schoolName,
+    this.initialSifat = '',
   });
 
   @override
@@ -56,6 +58,7 @@ class _SpikapScreenState extends State<SpikapScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedSifat = widget.initialSifat;
     _spikapService = SpikapService.create(
       token: widget.token,
       identifier: widget.identifier,

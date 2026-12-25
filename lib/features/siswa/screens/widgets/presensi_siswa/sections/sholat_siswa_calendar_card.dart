@@ -8,12 +8,16 @@ class SholatSiswaCalendarCard extends StatelessWidget {
   final SiswaSelectedPeriod period;
   final Map<int, SiswaDaySholat> attendanceMatrix;
   final ValueChanged<int> onDayTap;
+  final VoidCallback? onPreviousMonth;
+  final VoidCallback? onNextMonth;
 
   const SholatSiswaCalendarCard({
     super.key,
     required this.period,
     required this.attendanceMatrix,
     required this.onDayTap,
+    this.onPreviousMonth,
+    this.onNextMonth,
   });
 
   Widget _buildLegend(Color color, String label) {
@@ -146,7 +150,17 @@ class SholatSiswaCalendarCard extends StatelessWidget {
     final isCurrentMonth =
         now.month == period.month && now.year == period.year;
 
-    return Container(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragEnd: (details) {
+        final velocity = details.primaryVelocity ?? 0;
+        if (velocity < -180 && onNextMonth != null) {
+          onNextMonth!();
+        } else if (velocity > 180 && onPreviousMonth != null) {
+          onPreviousMonth!();
+        }
+      },
+      child: Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -166,31 +180,55 @@ class SholatSiswaCalendarCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_month_outlined,
+                          size: 18,
+                          color: Color(0xFF0D9488),
+                        ),
+                        SizedBox(width: 6),
+                        Text(
+                          'Kalender Sholat Dhuhur',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 1),
+                    Text(
+                      'Geser kiri/kanan untuk ganti bulan',
+                      style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.calendar_month_outlined,
-                    size: 18,
-                    color: Color(0xFF0D9488),
-                  ),
-                  SizedBox(width: 8),
-                  Text(
-                    'Kalender Sholat Dhuhur',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.textPrimary,
+                  if (onPreviousMonth != null || onNextMonth != null)
+                    _buildNavArrow(Icons.chevron_left_rounded, onPreviousMonth),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      period.monthYear,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0D9488),
+                      ),
                     ),
                   ),
+                  if (onPreviousMonth != null || onNextMonth != null)
+                    _buildNavArrow(Icons.chevron_right_rounded, onNextMonth),
                 ],
-              ),
-              Text(
-                period.monthYear,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0D9488),
-                ),
               ),
             ],
           ),
@@ -269,6 +307,28 @@ class SholatSiswaCalendarCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+      ),
+    );
+  }
+
+  Widget _buildNavArrow(IconData icon, VoidCallback? onTap) {
+    final enabled = onTap != null;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          color: enabled ? const Color(0xFFCCFBF1) : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(
+          icon,
+          size: 18,
+          color: enabled ? const Color(0xFF0D9488) : const Color(0xFFCBD5E1),
+        ),
       ),
     );
   }

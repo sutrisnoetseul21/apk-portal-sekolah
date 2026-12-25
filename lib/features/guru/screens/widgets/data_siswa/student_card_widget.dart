@@ -235,10 +235,11 @@ class StudentCardWidget extends StatelessWidget {
                 onTap: () {
                   Navigator.of(ctx).pop();
                   final url = service.getCetakBiodataUrl(student.id);
-                  PdfPrintUtil.printOrSavePdf(
+                  PdfPrintUtil.downloadPdf(
                     context: context,
                     url: url,
                     title: 'Biodata Siswa - ${student.nama}',
+                    token: service.token,
                     identifier: service.identifier,
                   );
                 },

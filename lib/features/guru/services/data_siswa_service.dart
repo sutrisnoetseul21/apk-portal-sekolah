@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/api_endpoints.dart';
 import '../models/data_siswa_filter_model.dart';
+import '../models/profile_change_request_model.dart';
 import '../models/student_model.dart';
 
 /// Response payload untuk query daftar siswa rombel
@@ -275,5 +276,74 @@ class DataSiswaService {
     final base = AppConfig.baseUrl.replaceAll(RegExp(r'/+$'), '');
     final ep = ApiEndpoints.guruDataSiswaCetakBiodataMassal.replaceAll(RegExp(r'^/+'), '');
     return '$base/$ep?class_id=$classId&academic_year_id=$academicYearId';
+  }
+
+  // =========================================================================
+  // 4. REVIEW PERUBAHAN PROFIL SISWA (ALAMAT & NO. HP)
+  // =========================================================================
+
+  /// Mengambil daftar ajuan perubahan Alamat & No. HP siswa
+  Future<ProfileChangeRequestListResponse> getProfileChangeRequests({
+    String status = 'pending',
+    String? classId,
+  }) async {
+    final response = await dio.get(
+      ApiEndpoints.guruDataSiswaChangeRequests,
+      queryParameters: {
+        'status': status,
+        if (classId != null && classId.isNotEmpty) 'class_id': classId,
+        if (identifier != null && identifier!.isNotEmpty)
+          'identifier': identifier,
+      },
+    );
+
+    if (response.statusCode == 200 && response.data is Map<String, dynamic>) {
+      final res = response.data as Map<String, dynamic>;
+      if (res['success'] == true && res['data'] is Map<String, dynamic>) {
+        final d = res['data'] as Map<String, dynamic>;
+        final list = (d['items'] as List<dynamic>? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(StudentProfileChangeRequestItem.fromJson)
+            .toList();
+        return ProfileChangeRequestListResponse(
+          pendingCount: (d['pending_count'] as num?)?.toInt() ?? 0,
+          items: list,
+        );
+      }
+    }
+    throw Exception(
+      response.data?['message'] ?? 'Gagal memuat ajuan perubahan profil siswa',
+    );
+  }
+
+  /// Menyetujui perubahan profil siswa
+  Future<void> approveProfileChangeRequest(String id, {String? reviewNote}) async {
+    final response = await dio.post(
+      ApiEndpoints.guruDataSiswaChangeRequestApprove(id),
+      data: {
+        if (reviewNote != null && reviewNote.trim().isNotEmpty)
+          'review_note': reviewNote.trim(),
+      },
+    );
+    if (response.statusCode == 200 && response.data is Map<String, dynamic>) {
+      if (response.data['success'] == true) return;
+    }
+    throw Exception(
+      response.data?['message'] ?? 'Gagal menyetujui ajuan perubahan profil',
+    );
+  }
+
+  /// Menolak perubahan profil siswa dengan alasan wajib
+  Future<void> rejectProfileChangeRequest(String id, String reviewNote) async {
+    final response = await dio.post(
+      ApiEndpoints.guruDataSiswaChangeRequestReject(id),
+      data: {'review_note': reviewNote.trim()},
+    );
+    if (response.statusCode == 200 && response.data is Map<String, dynamic>) {
+      if (response.data['success'] == true) return;
+    }
+    throw Exception(
+      response.data?['message'] ?? 'Gagal menolak ajuan perubahan profil',
+    );
   }
 }

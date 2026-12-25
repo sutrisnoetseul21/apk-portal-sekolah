@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:printing/printing.dart';
+import '../services/file_download_service.dart';
 
 /// Utilitas untuk mengunduh dan mencetak/menampilkan PDF langsung di dalam aplikasi
 /// tanpa perlu membuka peramban luar (Google Chrome/browser eksternal).
@@ -252,6 +253,179 @@ class PdfPrintUtil {
           ),
         );
       }
+    }
+  }
+
+  /// Mengunduh berkas PDF langsung ke folder Download perangkat (bukan Share Sheet),
+  /// memunculkan notifikasi selesai yang dapat di-tap, serta SnackBar dengan tombol Buka.
+  static Future<SavedFileResult?> downloadPdf({
+    required BuildContext context,
+    required String url,
+    required String title,
+    String? filename,
+    String? token,
+    String? identifier,
+  }) async {
+    final rawName = filename ?? '${title.replaceAll(RegExp(r'[^\w\s\.-]'), '_')}.pdf';
+    final pdfFilename = rawName.toLowerCase().endsWith('.pdf') ? rawName : '$rawName.pdf';
+
+    bool isDialogShowing = true;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          content: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                const SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
+                const SizedBox(width: 18),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Mengunduh PDF...',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        title,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          color: const Color(0xFF64748B),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    try {
+      final bytes = await fetchPdfBytes(
+        url: url,
+        token: token,
+        identifier: identifier,
+      );
+
+      final saved = await FileDownloadService.saveToDownloads(
+        bytes: bytes,
+        fileName: pdfFilename,
+        mimeType: 'application/pdf',
+        notificationTitle: 'PDF Berhasil Diunduh',
+      );
+
+      if (context.mounted && isDialogShowing) {
+        Navigator.of(context, rootNavigator: true).pop();
+        isDialogShowing = false;
+      }
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.download_done_rounded, color: Colors.white, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'PDF Tersimpan di Download',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  saved.fileName,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    color: Colors.white.withValues(alpha: 0.92),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+            action: SnackBarAction(
+              label: 'Buka',
+              textColor: Colors.white,
+              onPressed: () {
+                FileDownloadService.openFileUri(
+                  uri: saved.uri,
+                  mimeType: saved.mimeType,
+                ).catchError((Object err) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Tidak dapat membuka PDF: ${err.toString()}',
+                          style: GoogleFonts.plusJakartaSans(fontSize: 12),
+                        ),
+                        backgroundColor: const Color(0xFFDC2626),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                  return false;
+                });
+              },
+            ),
+            backgroundColor: const Color(0xFF059669),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            duration: const Duration(seconds: 6),
+            margin: const EdgeInsets.all(16),
+          ),
+        );
+      }
+
+      return saved;
+    } catch (e) {
+      if (context.mounted && isDialogShowing) {
+        Navigator.of(context, rootNavigator: true).pop();
+        isDialogShowing = false;
+      }
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Gagal mengunduh berkas PDF: ${e.toString().replaceAll('Exception: ', '')}',
+              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
+            ),
+            backgroundColor: const Color(0xFFDC2626),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        );
+      }
+      return null;
     }
   }
 }

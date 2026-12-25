@@ -166,7 +166,9 @@ class SiswaAkademikDashboardResponse {
   final Map<int, bool> holidays;
   final List<SiswaRecentActivity> recentActivity;
   final bool enableSholatDhuhur;
+  final bool enableSholatDhuha;
   final bool enablePresensiKbm;
+  final bool enableEkstrakurikuler;
 
   const SiswaAkademikDashboardResponse({
     required this.selectedPeriod,
@@ -176,7 +178,9 @@ class SiswaAkademikDashboardResponse {
     required this.holidays,
     required this.recentActivity,
     this.enableSholatDhuhur = true,
+    this.enableSholatDhuha = false,
     this.enablePresensiKbm = true,
+    this.enableEkstrakurikuler = true,
   });
 
   factory SiswaAkademikDashboardResponse.fromJson(Map<String, dynamic> json) {
@@ -226,7 +230,9 @@ class SiswaAkademikDashboardResponse {
       holidays: holidaysMap,
       recentActivity: recentList,
       enableSholatDhuhur: json['enable_sholat_dhuhur'] != false,
+      enableSholatDhuha: json['enable_sholat_dhuha'] == true,
       enablePresensiKbm: json['enable_presensi_kbm'] != false,
+      enableEkstrakurikuler: json['enable_ekstrakurikuler'] != false,
     );
   }
 }
